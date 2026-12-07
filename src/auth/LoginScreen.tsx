@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { motion } from 'framer-motion'
 import { Building2, Bot, Check, Loader2, Lock, Mail, MonitorPlay, User } from 'lucide-react'
 import { isSupabaseConfigured, supabase } from './supabaseClient'
@@ -32,6 +32,11 @@ export default function LoginScreen() {
   const [gateName, setGateName] = useState('')
   const [gatePassword, setGatePassword] = useState('')
   const [gateError, setGateError] = useState('')
+  const gateNameRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    if (showDemoGate) gateNameRef.current?.focus()
+  }, [showDemoGate])
 
   async function handleLiveLogin(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -89,7 +94,7 @@ export default function LoginScreen() {
               Kantor Pusat
             </span>
           </div>
-          <h1 className="mt-10 text-5xl font-extrabold leading-[1.05] tracking-tight">
+          <h1 className="mt-10 pb-1 text-5xl font-extrabold leading-[1.15] tracking-tight">
             {WORLD_NAME}
           </h1>
           <p className="mt-3 text-lg font-medium text-inksoft">Living World 3D</p>
@@ -187,6 +192,12 @@ export default function LoginScreen() {
                   {submitting ? <Loader2 size={17} className="animate-spin" /> : null}
                   Masuk (live)
                 </button>
+
+                {!isSupabaseConfigured ? (
+                  <p className="text-[13px] leading-relaxed text-inksoft">
+                    Login live belum aktif, backend belum dikonfigurasi. Pakai mode demo di bawah.
+                  </p>
+                ) : null}
               </form>
 
               <div className="my-5 flex items-center gap-3 text-xs text-inksoft">
@@ -195,19 +206,26 @@ export default function LoginScreen() {
                 <span className="h-px flex-1 bg-line" />
               </div>
 
+              <p className="text-sm font-bold">Mode Demo</p>
+              <p className="mt-0.5 text-[13px] leading-relaxed text-inksoft">
+                Khusus Abi, tanpa akun live.
+              </p>
+
               <button
                 type="button"
+                aria-expanded={showDemoGate}
                 onClick={() => {
-                  setShowDemoGate(true)
+                  setShowDemoGate((v) => !v)
                   setGateError('')
                 }}
-                className="w-full rounded-full border border-ink/20 bg-white px-4 py-2.5 text-sm font-semibold text-ink"
+                className="mt-3 w-full rounded-full border border-ink/20 bg-white px-4 py-2.5 text-sm font-semibold text-ink"
               >
-                Masuk Mode Demo
+                {showDemoGate ? 'Tutup Mode Demo' : 'Masuk Mode Demo'}
               </button>
 
               {showDemoGate ? (
-                <form onSubmit={handleDemoGateSubmit} className="mt-4 space-y-4">
+                <form onSubmit={handleDemoGateSubmit} className="mt-4 space-y-4 border-t border-line pt-4">
+                  <p className="text-sm font-bold">Masuk demo</p>
                   <div>
                     <label htmlFor="demo-name" className="mb-1.5 block text-[13px] font-semibold">
                       Nama
@@ -216,6 +234,7 @@ export default function LoginScreen() {
                       <User size={17} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-inksoft" />
                       <input
                         id="demo-name"
+                        ref={gateNameRef}
                         type="text"
                         required
                         autoComplete="name"
