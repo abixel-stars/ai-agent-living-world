@@ -35,6 +35,7 @@ export function CameraRig(): React.ReactElement {
   const cameraMode = useAppStore((s) => s.cameraMode)
   const followId = useAppStore((s) => s.followId)
   const floor = useAppStore((s) => s.floor)
+  const focusTarget = useAppStore((s) => s.focusTarget)
   const camera = useThree((s) => s.camera)
   const controlsRef = useRef<ControlsRef>(null)
   const animRef = useRef<AnimState>({
@@ -68,14 +69,21 @@ export function CameraRig(): React.ReactElement {
       anim.position.copy(TOP_POSITION)
       anim.target.copy(TOP_TARGET)
     } else if (cameraMode === 'focus') {
-      anim.position.copy(FOCUS_POSITION)
-      anim.target.copy(FOCUS_TARGET)
+      // A set focus target (meeting room, task spot) frames from high
+      // north, clearing the wall top so the interior stays visible.
+      if (focusTarget) {
+        anim.position.set(focusTarget[0], focusTarget[1] + 9, focusTarget[2] - 14)
+        anim.target.set(focusTarget[0], focusTarget[1], focusTarget[2])
+      } else {
+        anim.position.copy(FOCUS_POSITION)
+        anim.target.copy(FOCUS_TARGET)
+      }
     } else {
       anim.position.copy(DEFAULT_POSITION)
       anim.target.copy(DEFAULT_TARGET)
     }
     anim.active = true
-  }, [cameraMode, floor])
+  }, [cameraMode, floor, focusTarget])
 
   useFrame((_, delta) => {
     const controls = controlsRef.current

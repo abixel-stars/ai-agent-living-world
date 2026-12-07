@@ -2,7 +2,7 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
 export default defineConfig({
-  // Relative base: the localhost zip runs from any static-server root.
+  // Relative base: the built site runs from any static-hosting root.
   base: './',
   plugins: [react()],
   server: {

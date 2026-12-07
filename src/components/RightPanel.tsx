@@ -11,6 +11,11 @@ import BuildingPanel from './panels/BuildingPanel'
 import OwnerPanel from './panels/OwnerPanel'
 import PhasePanel from './panels/PhasePanel'
 import SettingsPanel from './panels/SettingsPanel'
+import { AnalyticsPanel } from './work/AnalyticsPanel'
+import { BuildPanel } from './work/BuildPanel'
+import { MeetingsPanel } from './work/MeetingsPanel'
+import { TasksPanel } from './work/TasksPanel'
+import { TeamsPanel } from './work/TeamsPanel'
 
 const EASE: [number, number, number, number] = [0.32, 0.72, 0, 1]
 
@@ -98,10 +103,20 @@ export default function RightPanel() {
         {selection.kind === 'phase' && selection.nav === 'agents' ? <AgentsListPanel /> : null}
         {selection.kind === 'phase' && selection.nav === 'activity' ? <ActivityPanel /> : null}
         {selection.kind === 'phase' && selection.nav === 'settings' ? <SettingsPanel /> : null}
+        {selection.kind === 'phase' && selection.nav === 'tasks' ? <TasksPanel /> : null}
+        {selection.kind === 'phase' && selection.nav === 'teams' ? <TeamsPanel /> : null}
+        {selection.kind === 'phase' && selection.nav === 'meetings' ? <MeetingsPanel /> : null}
+        {selection.kind === 'phase' && selection.nav === 'build' ? <BuildPanel /> : null}
+        {selection.kind === 'phase' && selection.nav === 'analytics' ? <AnalyticsPanel /> : null}
         {selection.kind === 'phase' &&
         selection.nav !== 'agents' &&
         selection.nav !== 'activity' &&
-        selection.nav !== 'settings' ? (
+        selection.nav !== 'settings' &&
+        selection.nav !== 'tasks' &&
+        selection.nav !== 'teams' &&
+        selection.nav !== 'meetings' &&
+        selection.nav !== 'build' &&
+        selection.nav !== 'analytics' ? (
           <PhasePanel nav={selection.nav} />
         ) : null}
       </div>

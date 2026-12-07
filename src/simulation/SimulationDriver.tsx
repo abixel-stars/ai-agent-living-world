@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber'
 import { simEngine } from './engine'
 import { useAppStore } from '../state/useAppStore'
 import { AGENTS, OWNER } from '../data/worldData'
+import { sampleActivity } from '../backend/orchestrator'
 import type { ActivityKind, TickerItem } from '../types'
 
 function tickerKind(agentId: string, activity: ActivityKind): TickerItem['kind'] {
@@ -24,6 +25,7 @@ export function SimulationDriver() {
   const pendingMinutesRef = useRef(0)
   const lastWriteRef = useRef(0)
   const lastWallRef = useRef<number | null>(null)
+  const lastSampleRef = useRef(0)
 
   useEffect(() => {
     simEngine.onEvent = (agentId, label, activity) => {
@@ -59,6 +61,12 @@ export function SimulationDriver() {
       }
     }
     simEngine.tick(Math.min(wallDt, 0.5), worldMinutes, store.playing, store.speed)
+    // Aktivitas visual dicatat untuk dasbor analitik Fase 6, paling
+    // sering tiap 10 detik: cukup untuk hitungan menit, murah untuk frame.
+    if (state.clock.elapsedTime - lastSampleRef.current >= 10) {
+      lastSampleRef.current = state.clock.elapsedTime
+      sampleActivity()
+    }
   })
 
   return null

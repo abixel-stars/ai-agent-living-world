@@ -1,6 +1,7 @@
 import { LogOut } from 'lucide-react'
 import { WORLD_NAME } from '../../data/worldData'
 import { useAppStore } from '../../state/useAppStore'
+import { useWorkStore } from '../../backend/workStore'
 
 type Quality = 'Low' | 'Medium' | 'High' | 'Auto'
 
@@ -11,6 +12,8 @@ export default function SettingsPanel() {
   const setSession = useAppStore((s) => s.setSession)
   const quality = useAppStore((s) => s.renderQuality)
   const setRenderQuality = useAppStore((s) => s.setRenderQuality)
+  const backendKind = useWorkStore((s) => s.backendKind)
+  const backendStatus = useWorkStore((s) => s.backendStatus)
 
   return (
     <div className="space-y-6">
@@ -52,8 +55,27 @@ export default function SettingsPanel() {
             Mode live. Akun terhubung lewat Supabase Auth.
           </p>
         )}
+      </section>
+
+      <section>
+        <h3 className="text-[13px] font-semibold uppercase tracking-wide text-inksoft">
+          Layanan tugas dan model AI
+        </h3>
+        <p className="mt-1.5 text-sm leading-relaxed">
+          {backendKind === 'remote'
+            ? 'Terhubung ke layanan orkestrasi tugas.'
+            : 'Mode simulasi lokal. Tugas dan balasan chat dijalankan sebagai simulasi, bukan pekerjaan AI sungguhan.'}
+        </p>
         <p className="mt-2 text-[13px] leading-relaxed text-inksoft">
-          Tidak ada database terhubung di Fase 1.
+          Penyedia model: {backendStatus?.provider ?? 'belum diketahui'}
+          {backendStatus?.model ? ` (${backendStatus.model})` : ''} ·{' '}
+          {backendStatus?.llmConfigured ? 'terkonfigurasi' : 'belum terkonfigurasi'} · mode{' '}
+          {backendStatus?.mode ?? 'simulasi'}.
+        </p>
+        <p className="mt-2 text-[13px] leading-relaxed text-inksoft">
+          Aktivasi nyata memakai variabel environment (nama saja, tanpa nilai): VITE_API_BASE_URL,
+          VITE_API_KEY, VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY, LLM_PROVIDER, LLM_API_KEY,
+          LLM_MODEL. Kunci tidak pernah ditulis di kode atau dokumen.
         </p>
       </section>
 

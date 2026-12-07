@@ -4,6 +4,7 @@ import type { ThreeEvent } from '@react-three/fiber'
 import { getMaterial, materialFor, unitBox, unitCylinder } from './materials'
 import { FLOOR_BASE_Y } from './layout'
 import { useAppStore } from '../state/useAppStore'
+import { useWorkStore } from '../backend/workStore'
 
 type Vec3 = [number, number, number]
 
@@ -290,12 +291,13 @@ function UpperShellGrounded(): React.ReactElement {
 export function House(): React.ReactElement {
   const floor = useAppStore((s) => s.floor)
   const ownerMoveMode = useAppStore((s) => s.ownerMoveMode)
+  const buildModeActive = useWorkStore((s) => s.buildMode.active)
   const select = useAppStore((s) => s.select)
 
   const handleClick = (e: ThreeEvent<MouseEvent>): void => {
-    // In owner-move mode the click belongs to the ground plane, so the
-    // shell must not swallow it by selecting the building panel.
-    if (ownerMoveMode) return
+    // In owner-move and build modes the click belongs to the ground
+    // plane, so the shell must not swallow it by selecting the building.
+    if (ownerMoveMode || buildModeActive) return
     e.stopPropagation()
     select({ kind: 'building', id: 'house' })
   }

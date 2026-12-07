@@ -21,6 +21,13 @@ const CUSTOM_ARRIVE_DIST = 0.25
 const BODY_RADIUS = 0.35
 const SEPARATION_DIST = 0.7
 
+export interface PresenceOverride {
+  nodeId: string
+  activity: ActivityKind
+  label: string
+  pose: 'stand' | 'sitDesk' | 'sitOwner' | 'lounge'
+}
+
 export type RuntimeState = {
   id: string
   pos: Vec3Tuple
@@ -36,6 +43,9 @@ export type RuntimeState = {
   waitUntil: number
   /** Owner direct-move destination. Overrides the schedule until arrival. */
   customTarget: { x: number; z: number } | null
+  /** Phase 3/4 presence override (running task or active meeting).
+   *  While set, the visual schedule is suspended for this character. */
+  override: PresenceOverride | null
 }
 
 interface CharInfo {
@@ -78,6 +88,18 @@ export class SimEngine {
 
   private initialized = false
   private infosCache: CharInfo[] | null = null
+  /** Visual-clock minutes spent per "<characterId>:<activity>" key.
+   *  Feeds the Phase 6 analytics dashboard. */
+  private activityMinutes: Record<string, number> = {}
+  private lastWorldMinutes: number | null = null
+
+  /** Visual-clock minutes per character and activity, as recorded by the
+   *  engine since boot. The analytics panel merges these with the
+   *  backend's persisted totals. */
+  getActivityMinutes(): Record<string, number> {
+    this.ensureInit()
+    return { ...this.activityMinutes }
+  }
 
   private infos(): CharInfo[] {
     if (!this.infosCache) this.infosCache = buildInfos()
@@ -102,6 +124,7 @@ export class SimEngine {
         scheduleIdx: -1,
         waitUntil: 0,
         customTarget: null,
+        override: null,
       }
       this.runtime.set(info.id, rt)
       // Silent first assignment: no ticker event for the spawn state.
@@ -173,6 +196,18 @@ export class SimEngine {
     this.setActivity(rt, arrivalActivity, emit)
   }
 
+  /** Arrival under a Phase 3/4 presence override: seat the character when
+   *  the override pose is seated, then hold the override activity. */
+  private applyOverrideArrival(rt: RuntimeState, emit: boolean): void {
+    rt.path = []
+    rt.pathIdx = 0
+    if (rt.override && rt.override.pose !== 'stand' && rt.chair) {
+      rt.pos = [rt.chair.x, rt.pos[1], rt.chair.z]
+      rt.heading = rt.chair.heading
+    }
+    this.setActivity(rt, rt.override?.activity ?? 'idle', emit)
+  }
+
   /** Step toward a point. Returns false when the step is blocked by a
    *  collider. A character whose current spot already collides (seated on
    *  a sofa, whose seat sits inside the sofa footprint) may always step:
@@ -201,6 +236,8 @@ export class SimEngine {
         if (rt.customTarget !== null) {
           // Waypoint leg done; the direct walk to the custom point follows.
           this.setActivity(rt, 'walking', true)
+        } else if (rt.override) {
+          this.applyOverrideArrival(rt, true)
         } else {
           this.applyArrival(rt, info, true)
         }
@@ -262,6 +299,21 @@ export class SimEngine {
     dtEff: number,
     scheduleMinutes: number,
   ): void {
+    // A Phase 3/4 presence override suspends the visual schedule: the
+    // character walks to the override node and holds the override
+    // activity until the override is cleared.
+    if (rt.override) {
+      if (rt.pathIdx < rt.path.length) {
+        this.walkPath(rt, info, dtEff)
+        return
+      }
+      if (rt.activity === 'walking') {
+        this.applyOverrideArrival(rt, true)
+      } else if (rt.activity !== rt.override.activity) {
+        this.setActivity(rt, rt.override.activity, true)
+      }
+      return
+    }
     // The schedule is suspended while the owner is walking to a custom point.
     if (rt.id !== 'owner' || rt.customTarget === null) {
       const idx = blockIndex(info.schedule, scheduleMinutes)
@@ -316,6 +368,15 @@ export class SimEngine {
 
   tick(dtSeconds: number, worldMinutes: number, playing: boolean, speed: number): void {
     this.ensureInit()
+    if (this.lastWorldMinutes === null) this.lastWorldMinutes = worldMinutes
+    const delta = Math.max(0, worldMinutes - this.lastWorldMinutes)
+    this.lastWorldMinutes = worldMinutes
+    if (playing && delta > 0) {
+      for (const rt of this.runtime.values()) {
+        const key = `${rt.id}:${rt.activity}`
+        this.activityMinutes[key] = (this.activityMinutes[key] ?? 0) + delta
+      }
+    }
     if (!playing) return
     // Substep so large wall-clock deltas (slow frames, background tabs) move
     // characters the full distance without tunneling through colliders.
@@ -345,6 +406,36 @@ export class SimEngine {
     rt.pose = 'stand'
     rt.chair = null
     this.setActivity(rt, 'walking', true)
+  }
+
+  /** Phase 3/4 presence override (spec section 8): send a character to a
+   *  waypoint and hold an activity there until clearOverride is called. */
+  setOverride(id: string, override: PresenceOverride): void {
+    this.ensureInit()
+    const rt = this.runtime.get(id)
+    const info = this.infos().find((i) => i.id === id)
+    if (!rt || !info) return
+    rt.override = override
+    rt.label = override.label
+    rt.pose = override.pose
+    rt.chair = this.chairFor(override.pose, info)
+    rt.customTarget = null
+    rt.path = this.computeRoute(rt, override.nodeId)
+    rt.pathIdx = 0
+    this.setActivity(rt, 'walking', true)
+  }
+
+  /** Release a presence override; the character resumes its schedule on
+   *  the next tick. */
+  clearOverride(id: string): void {
+    const rt = this.runtime.get(id)
+    if (!rt || !rt.override) return
+    rt.override = null
+    rt.scheduleIdx = -1
+    rt.pose = 'stand'
+    rt.chair = null
+    rt.path = []
+    rt.pathIdx = 0
   }
 
   getSnapshots(): AgentSnapshot[] {

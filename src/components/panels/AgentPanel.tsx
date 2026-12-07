@@ -3,6 +3,8 @@ import { AGENTS } from '../../data/worldData'
 import { DESKS } from '../../world/layout'
 import { useAppStore } from '../../state/useAppStore'
 import { useSimSnapshot } from '../../simulation/engine'
+import { useWorkStore } from '../../backend/workStore'
+import { formatRp } from '../work/StatusBits'
 import type { ActivityKind } from '../../types'
 
 const ACTIVITY_LABELS: Record<ActivityKind, string> = {
@@ -35,6 +37,8 @@ export default function AgentPanel({ id }: { id: string }) {
   const setCameraMode = useAppStore((s) => s.setCameraMode)
   const playing = useAppStore((s) => s.playing)
   const togglePlaying = useAppStore((s) => s.togglePlaying)
+  const tasks = useWorkStore((s) => s.tasks)
+  const backendStatus = useWorkStore((s) => s.backendStatus)
 
   if (!def) {
     return <p className="text-sm text-inksoft">Agent tidak ditemukan.</p>
@@ -42,6 +46,9 @@ export default function AgentPanel({ id }: { id: string }) {
 
   const snapshot = snapshots.find((s) => s.id === id)
   const following = followId === id
+  const agentTasks = tasks.filter((t) => t.assigneeId === id)
+  const completedCount = agentTasks.filter((t) => t.status === 'completed').length
+  const costTotal = agentTasks.reduce((n, t) => n + (t.costRp ?? 0), 0)
 
   function handleFollow() {
     setFollowId(following ? null : id)
@@ -52,6 +59,22 @@ export default function AgentPanel({ id }: { id: string }) {
     setFloor(desk?.floor ?? 1)
     setFollowId(null)
     setCameraMode('focus')
+  }
+
+  function handleGiveTask() {
+    const store = useWorkStore.getState()
+    store.setTaskDraftAssignee(id)
+    const app = useAppStore.getState()
+    app.setNav('tasks')
+    app.select({ kind: 'phase', nav: 'tasks' })
+  }
+
+  function handleChat() {
+    const store = useWorkStore.getState()
+    store.setChatTargetAgentId(id)
+    const app = useAppStore.getState()
+    app.setNav('teams')
+    app.select({ kind: 'phase', nav: 'teams' })
   }
 
   return (
@@ -89,19 +112,27 @@ export default function AgentPanel({ id }: { id: string }) {
         <h3 className="text-[13px] font-semibold uppercase tracking-wide text-inksoft">
           Model AI
         </h3>
-        <p className="mt-1.5 text-sm font-semibold">Model AI: belum terhubung</p>
+        <p className="mt-1.5 text-sm font-semibold">
+          Model AI:{' '}
+          {backendStatus?.llmConfigured
+            ? `${backendStatus.provider ?? 'default'}${backendStatus.model ? ` (${backendStatus.model})` : ''}`
+            : 'belum terhubung'}
+        </p>
         <p className="mt-1 text-[13px] leading-relaxed text-inksoft">
-          Fase 3: konfigurasi provider dan eksekusi.
+          {backendStatus?.mode === 'live'
+            ? 'Model terhubung lewat layanan orkestrasi.'
+            : 'Tanpa model terkonfigurasi, tugas dan chat berjalan sebagai simulasi berlabel.'}
         </p>
       </section>
 
       <section>
         <h3 className="text-[13px] font-semibold uppercase tracking-wide text-inksoft">
-          Ringkasan demo
+          Ringkasan
         </h3>
         <div className="mt-1">
-          <StatRow label="Tugas selesai (demo)" value="0" />
-          <StatRow label="Biaya API hari ini (demo)" value="Rp 0" />
+          <StatRow label="Tugas selesai" value={String(completedCount)} />
+          <StatRow label="Total tugas" value={String(agentTasks.length)} />
+          <StatRow label="Biaya API" value={formatRp(costTotal)} />
         </div>
       </section>
 
@@ -123,20 +154,19 @@ export default function AgentPanel({ id }: { id: string }) {
         </button>
         <button
           type="button"
-          disabled
-          className="flex w-full cursor-not-allowed items-center justify-center gap-2 rounded-full border border-line bg-white px-4 py-2.5 text-sm font-semibold text-inksoft opacity-60"
+          onClick={handleChat}
+          className="flex w-full items-center justify-center gap-2 rounded-full border border-ink/20 bg-white px-4 py-2.5 text-sm font-semibold text-ink"
         >
           <MessageSquare size={17} />
           Chat dengan Agent
         </button>
         <button
           type="button"
-          disabled
-          className="w-full cursor-not-allowed rounded-full border border-line bg-white px-4 py-2.5 text-sm font-semibold text-inksoft opacity-60"
+          onClick={handleGiveTask}
+          className="w-full rounded-full border border-ink/20 bg-white px-4 py-2.5 text-sm font-semibold text-ink"
         >
           Beri Tugas
         </button>
-        <p className="text-center text-[13px] text-inksoft">Butuh backend Fase 3</p>
         <button
           type="button"
           onClick={togglePlaying}

@@ -219,7 +219,13 @@ export const WAYPOINTS: Waypoint[] = [
   { id: 'teras', x: -4.5, z: -7.3, y: 0, links: ['pathMid', 'entrance'] },
   { id: 'entrance', x: -4.5, z: -5.0, y: 0, links: ['teras', 'tamu'] },
   // Lantai 1: ruang tamu, ruang kerja, dapur, tangga.
-  { id: 'tamu', x: -5.5, z: -1.5, y: 0, links: ['entrance', 'kerjaDoor', 'koridor'] },
+  { id: 'tamu', x: -5.5, z: -1.5, y: 0, links: ['entrance', 'kerjaDoor', 'koridor', 'meet-tamu-nw', 'meet-tamu-c'] },
+  // Lingkaran rapat ruang tamu: busur terbuka di utara meja kopi, di luar
+  // jangkauan sofa dan konsol TV; simpul keempat adalah celah pintu
+  // ruang kerja (jalur lewat celah pintu, bukan menembus dinding).
+  { id: 'meet-tamu-nw', x: -4.6, z: -2.2, y: 0, links: ['tamu', 'meet-tamu-b'] },
+  { id: 'meet-tamu-b', x: -3.2, z: -1.2, y: 0, links: ['meet-tamu-nw', 'meet-tamu-c'] },
+  { id: 'meet-tamu-c', x: -1.9, z: -0.6, y: 0, links: ['meet-tamu-b', 'tamu'] },
   { id: 'kerjaDoor', x: -1.2, z: 0.2, y: 0, links: ['tamu', 'kerja'] },
   { id: 'kerja', x: 3.5, z: -2.0, y: 0, links: ['kerjaDoor', 'dapurDoor', 'desk-1-approach', 'desk-2-approach', 'desk-3-approach', 'desk-4-approach'] },
   { id: 'desk-1-approach', x: 0.0, z: -2.2, y: 0, links: ['kerja'] },
@@ -245,12 +251,18 @@ export const WAYPOINTS: Waypoint[] = [
   { id: 'ownerRoom', x: 3.5, z: -2.5, y: 3.56, links: ['ownerDoor', 'ownerDesk-approach', 'bedDoor'] },
   { id: 'ownerDesk-approach', x: 5.5, z: -2.2, y: 3.56, links: ['ownerRoom'] },
   { id: 'corrC', x: -3.8, z: -1.0, y: 3.56, links: ['corrN', 'santaiDoor'] },
-  { id: 'santaiDoor', x: -3.8, z: 0.6, y: 3.56, links: ['corrC', 'santai'] },
-  { id: 'santai', x: -3.4, z: 3.0, y: 3.56, links: ['santaiDoor', 'bedroom', 'balkonDoor'] },
+  { id: 'santaiDoor', x: -3.8, z: 0.6, y: 3.56, links: ['corrC', 'santai', 'meet-santai-n'] },
+  { id: 'santai', x: -3.4, z: 3.0, y: 3.56, links: ['santaiDoor', 'bedroom', 'balkonDoor', 'meet-santai-e', 'meet-santai-se'] },
+  // Lingkaran rapat ruang santai: di sekitar meja kopi, di luar jangkauan
+  // sofa, blok kamar mandi, dan konsol TV. Simpul utara segaris dengan
+  // celah pintu agar jalurnya tidak menyerempet ujung dinding.
+  { id: 'meet-santai-n', x: -3.8, z: 1.9, y: 3.56, links: ['santaiDoor'] },
+  { id: 'meet-santai-e', x: -1.9, z: 3.0, y: 3.56, links: ['santai'] },
+  { id: 'meet-santai-se', x: -3.4, z: 4.6, y: 3.56, links: ['santai', 'balkonDoor'] },
   { id: 'bedDoor', x: 3.8, z: 0.6, y: 3.56, links: ['ownerRoom', 'bedCorr'] },
   { id: 'bedCorr', x: 3.8, z: 1.6, y: 3.56, links: ['bedDoor', 'bedroom'] },
   { id: 'bedroom', x: 5.0, z: 3.0, y: 3.56, links: ['bedCorr', 'santai'] },
-  { id: 'balkonDoor', x: -3.3, z: 5.4, y: 3.56, links: ['santai', 'balkon'] },
+  { id: 'balkonDoor', x: -3.3, z: 5.4, y: 3.56, links: ['santai', 'balkon', 'meet-santai-se'] },
   { id: 'balkon', x: -3.3, z: 6.2, y: 3.56, links: ['balkonDoor'] },
 ]
 
@@ -425,3 +437,49 @@ export function resolveLocation(
       return { nodeId: 'tamu', pose: 'stand' }
   }
 }
+
+/** Node tempat agen berdiri saat rapat, per ruangan. Urutan dipakai
+ *  bergiliran sesuai urutan undangan rapat. */
+export const MEETING_NODES_BY_ROOM: Record<string, string[]> = {
+  tamu: ['meet-tamu-nw', 'meet-tamu-b', 'meet-tamu-c', 'kerjaDoor'],
+  santai: ['santai', 'meet-santai-n', 'meet-santai-e', 'meet-santai-se'],
+}
+
+/** Semua node rapat (dipakai orchestrator sebagai cadangan). */
+export const MEETING_NODES: string[] = [
+  ...MEETING_NODES_BY_ROOM.tamu,
+  ...MEETING_NODES_BY_ROOM.santai,
+]
+
+/** Titik fokus kamera saat rapat berlangsung, per ruangan. */
+export const MEETING_FOCUS: Record<string, [number, number, number]> = {
+  tamu: [-3.0, 1.0, -1.9],
+  santai: [-3.5, 4.6, 3.2],
+}
+
+/** Celah jalan yang tidak boleh diblokir edit tata letak: pintu depan,
+ *  kaki dan ujung tangga, serta celah pintu antar-ruangan. */
+export const DOOR_GAPS: Array<{
+  id: string
+  x: number
+  z: number
+  floor: 1 | 2
+  label: string
+}> = [
+  { id: 'front-door', x: -4.5, z: -5.55, floor: 1, label: 'pintu depan' },
+  { id: 'stair-foot', x: -7.3, z: 3.9, floor: 1, label: 'kaki tangga' },
+  { id: 'stair-head', x: -7.3, z: -3.3, floor: 2, label: 'ujung tangga' },
+  { id: 'kerja-door', x: -1.2, z: 0.2, floor: 1, label: 'pintu ruang kerja' },
+  { id: 'dapur-door', x: 3.8, z: 1.2, floor: 1, label: 'pintu dapur' },
+  { id: 'owner-door', x: -1.0, z: -1.8, floor: 2, label: 'pintu ruang kerja Owner' },
+  { id: 'santai-door', x: -3.8, z: 0.6, floor: 2, label: 'pintu ruang santai' },
+  { id: 'bed-door', x: 3.8, z: 0.6, floor: 2, label: 'pintu kamar tidur' },
+  { id: 'balkon-door', x: -3.3, z: 5.4, floor: 2, label: 'pintu balkon' },
+]
+
+/** Jarak bebas minimum dari pusat celah ke tepi tapak furnitur. */
+export const KEEP_CLEAR = 0.9
+
+/** Zona jalur tangga lantai 1: furnitur tidak boleh diletakkan di sini
+ *  karena karakter berjalan menaiki anak tangga. */
+export const STAIR_RUN: Rect = { minX: -8.0, maxX: -6.6, minZ: -3.6, maxZ: 5.0 }

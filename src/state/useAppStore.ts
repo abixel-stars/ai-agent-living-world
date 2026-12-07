@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { CameraMode, NavKey, PanelSelection, TickerItem } from '../types'
+import type { CameraMode, NavKey, PanelSelection, TickerItem, Vec3Tuple } from '../types'
 import { DAY_START_MINUTES } from '../data/worldData'
 
 export interface Session {
@@ -28,6 +28,9 @@ interface AppState {
   worldMinutes: number
   /** Owner direct-control mode: ground clicks move Abi. */
   ownerMoveMode: boolean
+  /** Camera focus target for the focus mode (meetings, task spots).
+   *  Null means the default house framing. */
+  focusTarget: Vec3Tuple | null
   ticker: TickerItem[]
   tickerSeq: number
   setSession: (s: Session | null) => void
@@ -39,6 +42,8 @@ interface AppState {
   setFloor: (f: number) => void
   setRenderQuality: (q: 'Low' | 'Medium' | 'High' | 'Auto') => void
   toggleRoof: () => void
+  setRoofHidden: (hidden: boolean) => void
+  setFocusTarget: (target: Vec3Tuple | null) => void
   togglePlaying: () => void
   setSpeed: (s: 1 | 2 | 4) => void
   setFollowId: (id: string | null) => void
@@ -62,6 +67,7 @@ export const useAppStore = create<AppState>((set) => ({
   followId: null,
   worldMinutes: DAY_START_MINUTES,
   ownerMoveMode: false,
+  focusTarget: null,
   ticker: [],
   tickerSeq: 0,
   setSession: (session) => set({ session }),
@@ -73,6 +79,8 @@ export const useAppStore = create<AppState>((set) => ({
   setFloor: (floor) => set({ floor: Math.min(2, Math.max(1, floor)) }),
   setRenderQuality: (renderQuality) => set({ renderQuality }),
   toggleRoof: () => set((s) => ({ roofHidden: !s.roofHidden })),
+  setRoofHidden: (roofHidden) => set({ roofHidden }),
+  setFocusTarget: (focusTarget) => set({ focusTarget }),
   togglePlaying: () => set((s) => ({ playing: !s.playing })),
   setSpeed: (speed) => set({ speed }),
   setFollowId: (followId) =>

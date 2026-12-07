@@ -6,6 +6,7 @@ import RightPanel from './RightPanel'
 import Sidebar from './Sidebar'
 import TopBar from './TopBar'
 import WorldCanvas from './WorldCanvas'
+import { WorkBootstrap } from '../backend/WorkBootstrap'
 import { useAppStore } from '../state/useAppStore'
 
 const EASE: [number, number, number, number] = [0.32, 0.72, 0, 1]
@@ -19,6 +20,7 @@ export default function AppShell() {
 
   return (
     <div className="flex h-dvh w-full overflow-hidden bg-ground text-ink">
+      <WorkBootstrap />
       <aside className="hidden w-[232px] shrink-0 border-r border-line lg:block">
         <Sidebar />
       </aside>

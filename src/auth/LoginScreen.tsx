@@ -10,7 +10,7 @@ const EASE: [number, number, number, number] = [0.32, 0.72, 0, 1]
 const BULLETS = [
   {
     icon: MonitorPlay,
-    text: 'Simulasi visual dunia 3D, gedung dan ruang kerja yang bisa dijelajahi.',
+    text: 'Simulasi visual dunia 3D, rumah dan ruang kerja yang bisa dijelajahi.',
   },
   {
     icon: Bot,

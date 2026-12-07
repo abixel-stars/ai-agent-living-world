@@ -1,0 +1,1 @@
+{"description":"Phase 3 orchestration service for the Agent Automation Corp living world. Dev only, it is not deployed to GitHub Pages.","engines":{"node":">=20"},"name":"aac-living-world-server","private":true,"scripts":{"build":"tsc -p tsconfig.json","start":"node dist/index.js"},"type":"module","version":"1.0.0","devDependencies":{"@types/node":"^22.20.7"}}

@@ -422,3 +422,105 @@ berjalan dari root server statis mana pun.
   (keterbatasan lama, tidak berubah).
 - Karakter berkumpul di pintu masuk selama 25 menit virtual pertama
   karena blok jadwal pertama adalah "tiba di rumah".
+
+## Fase 3, 4, dan 6 (7 Desember 2026)
+
+### Yang dibangun
+
+- Fase 3: layanan backend di `server/` (Node/TypeScript, tanpa dependensi
+  runtime) dengan API tugas (buat, daftar, jalankan, batal, jeda, lanjut,
+  ulangi, setujui), rapat, chat, tata letak, dan analitik; adapter LLM
+  untuk penyedia OpenAI-compatible, Gemini, dan Anthropic yang dipilih
+  lewat variabel env; alat tulis file dengan allowlist (write_artifact,
+  read_note, list_files), tanpa shell, email, publish, atau hapus.
+  Lapisan adapter klien di `src/backend/` memanggil API bila
+  `VITE_API_BASE_URL` dikonfigurasi dan dapat dijangkau (probe 4 detik),
+  jika tidak memakai simulasi lokal dengan antarmuka yang sama.
+  Panel Tugas, chat per agen, dan Beri Tugas kini bekerja penuh melawan
+  lapisan ini dan tidak lagi menampilkan "Butuh backend Fase 3".
+- Fase 4: rapat di ruang tamu atau ruang santai. Peserta berjalan ke
+  simpul rapat, giliran bicara bergiliran lewat adapter LLM bila
+  dikonfigurasi atau giliran simulasi berlabel bila tidak, notulen dan
+  tindak lanjut tercatat, tindak lanjut dapat dijadikan tugas Fase 3,
+  dan tombol "Lihat di 3D" memfokuskan kamera ke titik kumpul.
+- Fase 6: mode bangun (tambah, pindah, putar 90 derajat, hapus properti;
+  simpan lokal di localStorage, sinkron ke layanan bila dikonfigurasi;
+  export dan import JSON; validasi penempatan menolak properti yang
+  menutup pintu, tangga, atau jalur waypoint dan menolak import yang
+  gagal validasi secara utuh) dan panel Analitik (hitung nyata dari
+  keadaan aplikasi: tugas selesai/gagal, waktu aktivitas per layanan
+  dan per agen, jumlah rapat; grafik div/SVG ringan, tanpa dependensi
+  baru).
+
+### Yang terverifikasi
+
+- `npm run build` (tsc strict + Vite): lolos tanpa error.
+  Bundle: `index-D2vbSIH4.js` (1.282,99 kB, gzip 359,19 kB).
+- `npx tsc -p tsconfig.json` di `server/`: lolos tanpa error.
+- Grep: tidak ada kata terlarang yang dilarang pemilik di src, index.html,
+  README.md, TEST_REPORT.md, server/src, server/README.md, dan dist;
+  string UI (src, index.html, README.md, TEST_REPORT.md, server/README.md,
+  dan dist); tidak ada file `.env` di tree (hanya `.env.example` dengan
+  nilai kosong); tidak ada kunci atau token di sumber, dokumen, atau
+  dist; tidak ada URL Supabase atau kunci yang terpanggang di dist.
+- Graf waypoint: validasi statis (esbuild + Node) terhadap
+  `src/world/layout.ts`: 41 waypoint, semua tautan simetris dan dapat
+  dijangkau dari pintu masuk, semua simpul rapat bebas tabrakan, semua
+  segmen antar waypoint bebas dari tabrakan, rute ke ruang tamu dan
+  ruang santai ditemukan. Perbaikan posisi simpul yang sempat menabrak
+  sudut dinding (meet-tamu-d dihapus, meet-santai-n digeser, simpul
+  tamu dirutekan lewat hub tamu) tervalidasi ulang sampai lolos.
+- Server lewat curl: status mode simulated tanpa LLM, rapat lokasi
+  santai 201, lokasi makan ditolak 400, gerbang persetujuan tugas 409,
+  jeda, lanjut, batal, ulangi, giliran rapat SSE, tindak lanjut menjadi
+  tugas tanpa duplikasi, validasi tata letak, penggabungan analitik,
+  persistensi antar restart, dan auth 401 semuanya terverifikasi.
+- Browser headless (Chromium headless shell, SwiftShader, 1440x900,
+  klik sungguhan): login demo, kanvas dunia, panel Tugas (buat tugas,
+  berjalan sampai selesai), badge simulasi, balasan chat berlabel
+  simulasi, rapat dibuat, giliran bicara muncul, rapat berakhir dengan
+  notulen, penempatan properti lewat klik di lantai (1 properti
+  kustom, posisi tercatat), dan panel Analitik (kartu statistik dan
+  batang per agen) semuanya lolos; 0 error konsol di semua run.
+- Mode remote lewat browser: build sementara dengan
+  `VITE_API_BASE_URL` menunjuk layanan lokal di port 3104; panel Tugas
+  menampilkan "Terhubung ke layanan tugas", tugas dibuat lewat API,
+  berjalan sampai selesai lewat pembaruan SSE/polling, dan chat lewat
+  API berlabel simulasi; 0 error konsol. Build sementara dihapus dan
+  `dist/` dibangun ulang bersih tanpa URL uji terpanggang.
+
+### REAL vs SIMULATED
+
+- REAL: seluruh API layanan, persistensi JSON, SSE, validasi, dan
+  antarmuka klien; hitung analitik dari keadaan aplikasi; penyimpanan
+  tata letak lokal dan sinkron bila layanan dikonfigurasi.
+- SIMULATED (berlabel di UI): eksekusi tugas dan giliran rapat bila
+  tidak ada kunci LLM; balasan chat template; menit aktivitas jadwal
+  dari mesin simulasi. Tanpa `VITE_API_BASE_URL`, seluruh alur berjalan
+  lewat simulasi lokal dan badge menampilkan "Simulasi" atau
+  "Demo, bukan live".
+- Layanan melaporkan `mode: simulated` dan `llmConfigured: false`
+  sampai kunci LLM yang sah dikonfigurasi di sisi server. Kunci tidak
+  pernah ditulis di kode, dokumen, atau bundle.
+
+### NOT TESTED
+
+- Eksekusi LLM sungguhan (semua adapter), percobaan ulang langkah
+  dengan backoff, kegagalan tugas karena error penyedia, timeout
+  tugas, akumulasi biaya dan token nyata, dan chat/notulen dari model
+  nyata: tidak diuji karena tidak ada kunci LLM.
+- Login Supabase sungguhan: tidak diuji (tidak ada URL/kunci).
+- Siklus jadwal penuh, mode Follow, click-to-move, interior lantai 1
+  dari dekat, sentuhan di ponsel sungguhan, FPS/memori di perangkat
+  rendah: masih NOT TESTED seperti bagian sebelumnya.
+- Build mode: putar, pindah, hapus, urungkan/ulangi, dan import JSON
+  yang ditolak belum diklik lewat browser (baru penempatan dan
+  validasi kode); sinkron tata letak ke layanan belum diuji lewat
+  browser.
+- Rapat 3D: berkumpulnya karakter di titik rapat dan fokus kamera
+  belum diamati lewat screenshot; giliran dan notulen terverifikasi
+  lewat panel.
+- Beban bersamaan (banyak klien) dan file data rusak saat boot
+  layanan: tidak diuji.
+- Teks layar login: kata "gedung" sudah diperbaiki menjadi "rumah"
+  (satu-satunya perubahan yang diizinkan di file itu).

@@ -91,7 +91,7 @@ export const NAV_ITEMS: NavItem[] = [
   { key: 'meetings', label: 'Meetings', phase: 4, note: 'Rapat antar agent' },
   { key: 'buildings', label: 'Rumah', phase: 1, note: 'Rumah 2 lantai dan ruangan' },
   { key: 'build', label: 'Build Mode', phase: 6, note: 'Editor rumah dan furnitur' },
-  { key: 'analytics', label: 'Analytics', phase: 3, note: 'Statistik dari database' },
+  { key: 'analytics', label: 'Analytics', phase: 6, note: 'Statistik dari keadaan aplikasi' },
   { key: 'activity', label: 'Activity', phase: 1, note: 'Jejak aktivitas simulasi' },
   { key: 'settings', label: 'Settings', phase: 1, note: 'Pengaturan dunia dan akun' },
 ]
