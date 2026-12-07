@@ -1,9 +1,7 @@
-/** Floor plan, collision shapes and waypoint graph. Single source of truth
- *  shared by the 3D world renderer and the simulation engine, so what you see
- *  is what the characters walk through. Units are metres. Ground floor is y=0,
- *  the roof terrace is y=ROOF_Y. The building front faces -z.
- *  The building has 3 floors: floor 1 is the whole-building view, floors 2-3
- *  are the upper floors. */
+/** Denah rumah, bentuk tabrakan, dan graf waypoint. Satu sumber kebenaran
+ *  yang dipakai renderer 3D dan mesin simulasi, jadi yang terlihat sama
+ *  dengan yang dilalui karakter. Satuan meter. Lantai 1 di y=0, lantai 2
+ *  di y=FLOOR_BASE_Y[2]. Rumah menghadap -z (ke jalan di depan). */
 
 export interface Rect {
   minX: number
@@ -18,115 +16,73 @@ export interface Circle {
   r: number
 }
 
-export const BUILDING = {
-  minX: -15,
-  maxX: 15,
-  minZ: -10,
-  maxZ: 10,
-  groundHeight: 4,
-  floorHeight: 3.4,
-  floors: 3,
+export const HOUSE = {
+  minX: -9,
+  maxX: 9,
+  minZ: -6,
+  maxZ: 6,
+  /** Tinggi plafon tiap lantai. */
+  groundHeight: 3.2,
+  floorHeight: 3.2,
+  floors: 2,
 }
 
-export const ROOF_Y = BUILDING.groundHeight + (BUILDING.floors - 1) * BUILDING.floorHeight + 0.36
+/** Batas dalam dinding (muka dalam dinding luar). */
+export const INTERIOR_BOUNDS: Rect = { minX: -8.55, maxX: 8.55, minZ: -5.55, maxZ: 5.55 }
+export const SITE_BOUNDS: Rect = { minX: -22, maxX: 22, minZ: -19, maxZ: 19 }
 
-export const SITE_BOUNDS: Rect = { minX: -44, maxX: 44, minZ: -33, maxZ: 33 }
-export const INTERIOR_BOUNDS: Rect = { minX: -14.3, maxX: 14.3, minZ: -9.3, maxZ: 9.3 }
-export const ROOF_BOUNDS: Rect = { minX: -13.6, maxX: 13.6, minZ: -8.6, maxZ: 8.6 }
+/** Lubang tangga di pelat lantai 2: jalur anak tangga. */
+export const STAIR_OPENING: Rect = { minX: -8.0, maxX: -6.6, minZ: -2.8, maxZ: 3.6 }
+/** Balkon lantai 2, di luar dinding selatan. */
+export const BALCONY_BOUNDS: Rect = { minX: -6.2, maxX: 1.0, minZ: 5.4, maxZ: 7.0 }
 
-/** Desk positions: 6 agent desks, one per agent, plus the owner desk
- *  (CEO_DESK, separate constant). Ground floor: two desks in the open
- *  workspace. Upper floors: one desk per north room, against the far wall
- *  with a clear aisle in front. */
+/** Tinggi permukaan jalan tiap lantai. Pelat lantai 2 tebal 0,36. */
+export const FLOOR_BASE_Y: Record<number, number> = {
+  1: 0,
+  2: 3.56,
+}
+
+/** Nomor lantai untuk sebuah ketinggian. Ambang di tengah antara permukaan. */
+export function floorOfY(y: number): number {
+  if (y < 1.78) return 1
+  return 2
+}
+
+/** Posisi meja kerja: 4 meja agent di ruang kerja bersama lantai 1, plus
+ *  meja Owner di ruang kerja lantai 2 (OWNER_DESK, konstanta terpisah). */
 export interface DeskSpot {
   id: string
   x: number
   z: number
   rotY: number
-  /** 1 = ground floor. Upper floors use their base Y. */
   floor: number
   y: number
-  /** Waypoint the desk approach links to. Defaults to 'workspaceMid'. */
+  /** Waypoint yang dituju sebelum duduk. */
   link?: string
 }
 
-/** Walking surface heights. Upper floors sit on the shell slabs, whose tops
- *  are 0.36 above the shell base heights (slab thickness). Floor 4 is the
- *  roof terrace: the top of the floor 3 ceiling slab. */
-export const FLOOR_BASE_Y: Record<number, number> = {
-  1: 0,
-  2: 4.36,
-  3: 7.76,
-  4: 11.16,
-}
-
-/** Floor index for a character height. 4 is the roof terrace. Thresholds sit
- *  midway between walking surfaces. */
-export function floorOfY(y: number): number {
-  if (y < 2.18) return 1
-  if (y < 6.06) return 2
-  if (y < 9.46) return 3
-  return 4
-}
-
-/** Lift waypoint id for a floor. Floor 1 keeps the historic 'liftLobby' id. */
-export function liftNodeForFloor(floor: number): string {
-  if (floor === 1) return 'liftLobby'
-  if (floor === 4) return 'liftRoof'
-  return `f${floor}Lift`
-}
-
 export const DESKS: DeskSpot[] = [
-  { id: 'desk-1', x: -2, z: -4, rotY: 0, floor: 1, y: 0 },
-  { id: 'desk-2', x: 2, z: -4, rotY: 0, floor: 1, y: 0 },
-  // Floor 2: programmer room (north-west) and systems room (north-east).
-  { id: 'desk-3', x: -1.4, z: -7.6, rotY: 0, floor: 2, y: 4.36, link: 'f2Prog' },
-  { id: 'desk-4', x: 6.4, z: -7.6, rotY: 0, floor: 2, y: 4.36, link: 'f2Sistem' },
-  // Floor 3: analyst and data room (north-west) and server room (south-west).
-  { id: 'desk-5', x: -1.4, z: -7.6, rotY: 0, floor: 3, y: 7.76, link: 'f3Analis' },
-  { id: 'desk-6', x: -11.5, z: 2.2, rotY: 0, floor: 3, y: 7.76, link: 'f3Server' },
+  { id: 'desk-1', x: 0.0, z: -4.3, rotY: 0, floor: 1, y: 0, link: 'kerja' },
+  { id: 'desk-2', x: 2.4, z: -4.3, rotY: 0, floor: 1, y: 0, link: 'kerja' },
+  { id: 'desk-3', x: 4.8, z: -4.3, rotY: 0, floor: 1, y: 0, link: 'kerja' },
+  { id: 'desk-4', x: 7.2, z: -4.3, rotY: 0, floor: 1, y: 0, link: 'kerja' },
 ]
 
-/** Chair spot for a desk: south side, facing the desk (facing -z). */
+/** Kursi di sisi selatan meja, menghadap meja (menghadap -z). */
 export function deskChair(desk: DeskSpot): { x: number; z: number; heading: number } {
   return { x: desk.x, z: desk.z + 1.35, heading: Math.PI }
 }
 
-export const MEETING_TABLE = { x: 10, z: 7, w: 4.6, d: 2.0 }
-export const MEETING_CHAIRS: { x: number; z: number; heading: number }[] = [
-  { x: 8.4, z: 5.7, heading: 0 },
-  { x: 10, z: 5.7, heading: 0 },
-  { x: 11.6, z: 5.7, heading: 0 },
-  { x: 8.4, z: 8.3, heading: Math.PI },
-  { x: 10, z: 8.3, heading: Math.PI },
-  { x: 11.6, z: 8.3, heading: Math.PI },
-]
-
-export const CEO_DESK = { x: -11, z: 6, w: 2.4, d: 1.2 }
-export const CEO_CHAIR = { x: -11, z: 7.4, heading: Math.PI }
-export const RECEPTION_DESK = { x: -11, z: -6, w: 3.2, d: 1.0 }
+export const OWNER_DESK = { x: 5.5, z: -4.3, w: 2.4, d: 1.2 }
+export const OWNER_CHAIR = { x: 5.5, z: -2.95, heading: Math.PI }
+export const DINING_TABLE = { x: 3.5, z: 3.2, w: 2.6, d: 1.4 }
 
 function rect(cx: number, cz: number, w: number, d: number): Rect {
   return { minX: cx - w / 2, maxX: cx + w / 2, minZ: cz - d / 2, maxZ: cz + d / 2 }
 }
 
-/** Solid shapes characters must not walk through, ground floor. */
-export const GROUND_COLLIDERS: Rect[] = [
-  ...DESKS.filter((d) => d.floor === 1).map((d) => rect(d.x, d.z, 2.0, 1.1)),
-  rect(MEETING_TABLE.x, MEETING_TABLE.z, MEETING_TABLE.w, MEETING_TABLE.d),
-  rect(RECEPTION_DESK.x, RECEPTION_DESK.z, RECEPTION_DESK.w, RECEPTION_DESK.d),
-  rect(CEO_DESK.x, CEO_DESK.z, CEO_DESK.w, CEO_DESK.d),
-  rect(-13.4, -8.4, 1.1, 1.1),
-  rect(13.4, -8.4, 1.1, 1.1),
-  rect(-13.4, 8.4, 1.1, 1.1),
-  rect(13.4, 8.4, 1.1, 1.1),
-  rect(-13, -3, 2.8, 1.1),
-  rect(14.0, -1, 0.9, 3.2),
-  rect(0, -9.6, 6.0, 0.6),
-]
-
-/** Axis-aligned wall segment (thickness 0.15). Used for interior partitions
- *  on floors 2-3; colliders are derived from the same segments. */
+/** Segmen dinding dalam (tebal 0,15). Collider diturunkan dari segmen yang
+ *  sama dengan yang dirender, jadi dinding yang terlihat selalu menghalangi. */
 export interface WallSegment {
   x1: number
   z1: number
@@ -141,150 +97,108 @@ const wallRect = (s: WallSegment): Rect => ({
   maxZ: Math.max(s.z1, s.z2) + 0.075,
 })
 
-/** Interior partition segments shared by floors 2-3 (north and south room
- *  walls with door gaps). */
-const PARTITION_NORTH: WallSegment[] = [
-  // South wall of the north-west room, door gap x -1.8..0.4.
-  { x1: -4.5, z1: -2.5, x2: -1.8, z2: -2.5 },
-  { x1: 0.4, z1: -2.5, x2: 3.2, z2: -2.5 },
-  // South wall of the north-east room, door gap x 5.6..8.0.
-  { x1: 3.2, z1: -2.5, x2: 5.6, z2: -2.5 },
-  { x1: 8.0, z1: -2.5, x2: 10.5, z2: -2.5 },
-  // Divider between the two north rooms.
-  { x1: 3.2, z1: -9.3, x2: 3.2, z2: -2.5 },
-  // West wall of the north-west room, against the lift hall.
-  { x1: -4.5, z1: -6.6, x2: -4.5, z2: -2.5 },
+/** Dinding dalam lantai 1. Dinding A memisahkan ruang tamu dan ruang kerja
+ *  (celah pintu z -0,4..0,8). Dinding B memisahkan zona utara dan dapur
+ *  (celah pintu x 3,2..4,4). Blok kamar mandi menutup sisi barat dinding B. */
+const PARTITION_FLOOR_1: WallSegment[] = [
+  { x1: -1.2, z1: -5.4, x2: -1.2, z2: -0.4 },
+  { x1: -1.2, z1: 0.8, x2: -1.2, z2: 1.2 },
+  { x1: -4.4, z1: 1.2, x2: 3.2, z2: 1.2 },
+  { x1: 4.4, z1: 1.2, x2: 8.4, z2: 1.2 },
 ]
 
-const PARTITION_SOUTH: WallSegment[] = [
-  // North wall of the south-west room, door gap x -8.4..-6.6.
-  { x1: -14.3, z1: 0.5, x2: -8.4, z2: 0.5 },
-  { x1: -6.6, z1: 0.5, x2: -2, z2: 0.5 },
-  // North wall of the south-east room, door gap x 5.1..6.9.
-  { x1: -2, z1: 0.5, x2: 5.1, z2: 0.5 },
-  { x1: 6.9, z1: 0.5, x2: 14.3, z2: 0.5 },
-  // Divider between the two south rooms.
-  { x1: -2, z1: 0.5, x2: -2, z2: 9.3 },
+/** Dinding dalam lantai 2. Dinding barat ruang kerja Owner (celah pintu
+ *  z -2,4..-1,2). Dinding pemisah zona selatan (celah pintu x -4,4..-3,2
+ *  ke ruang santai dan x 3,2..4,4 ke kamar tidur). */
+const PARTITION_FLOOR_2: WallSegment[] = [
+  { x1: -1, z1: -5.4, x2: -1, z2: -2.4 },
+  { x1: -1, z1: -1.2, x2: -1, z2: 0.6 },
+  { x1: -6.2, z1: 0.6, x2: -4.4, z2: 0.6 },
+  { x1: -3.2, z1: 0.6, x2: 3.2, z2: 0.6 },
+  { x1: 4.4, z1: 0.6, x2: 8.4, z2: 0.6 },
 ]
 
-/** Lift shaft walls (door gap faces south, x -7.5..-6) and the toilet block. */
-const LIFT_SHAFT: WallSegment[] = [
-  { x1: -9, z1: -9.3, x2: -9, z2: -6.6 },
-  { x1: -4.5, z1: -9.3, x2: -4.5, z2: -6.6 },
-  { x1: -9, z1: -9.3, x2: -4.5, z2: -9.3 },
-  { x1: -9, z1: -6.6, x2: -7.5, z2: -6.6 },
-  { x1: -6, z1: -6.6, x2: -4.5, z2: -6.6 },
-]
-
-const SHARED_UPPER: Rect[] = [
-  // Toilet block (decorative door, solid inside).
-  { minX: -14.3, maxX: -10.5, minZ: -9.3, maxZ: -5.5 },
-  // Stair block (decorative switchback stairs).
-  { minX: 10.5, maxX: 14.3, minZ: -9.3, maxZ: -5.0 },
-  ...LIFT_SHAFT.map(wallRect),
-]
-
-/** Furniture colliders per upper floor, matching the furniture kits in
- *  furniture.tsx. Only pieces a walking character could bump into. */
-const FURNITURE_COLLIDERS: Record<number, Rect[]> = {
-  2: [
-    // Programmer room: whiteboard on the north wall, shelf, plant.
-    rect(-0.7, -9.0, 3.0, 0.3),
-    rect(2.6, -8.9, 1.2, 0.5),
-    rect(-4.0, -3.4, 0.7, 0.7),
-    // Systems room: two tilted drawing boards, shelf, plant.
-    rect(9.8, -6.5, 0.5, 1.4),
-    rect(9.8, -4.0, 0.5, 1.4),
-    rect(4.0, -9.0, 1.6, 0.4),
-    rect(3.8, -3.4, 0.7, 0.7),
-    // Small meeting room: table + screen + plant.
-    rect(-8, 6.5, 3.6, 1.8),
-    rect(-8, 9.0, 3.0, 0.3),
-    rect(-13.8, 1.6, 0.7, 0.7),
-    // Focus pods: three enclosures, sofa, coffee table.
-    rect(1, 6.5, 1.6, 1.6),
-    rect(4.5, 6.5, 1.6, 1.6),
-    rect(8, 6.5, 1.6, 1.6),
-    rect(11.5, 7.8, 2.4, 1.0),
-    rect(11.5, 6.3, 1.2, 0.6),
-    rect(13.6, 3.2, 0.7, 0.7),
-  ],
-  3: [
-    // Analyst and data room: shelves and whiteboard on the north wall, plant.
-    rect(-3.6, -9.0, 2.4, 0.4),
-    rect(2.6, -8.9, 1.2, 0.5),
-    rect(-0.7, -9.0, 2.2, 0.3),
-    rect(-4.0, -3.4, 0.7, 0.7),
-    // Large meeting room: big table + screen on the north wall + plant.
-    rect(6.8, -6.9, 4.4, 2.0),
-    rect(6.8, -9.0, 3.4, 0.3),
-    rect(3.8, -3.4, 0.7, 0.7),
-    // Server room: two rack rows along the west and east walls + screen.
-    rect(-13.6, 5.0, 0.8, 7.0),
-    rect(-2.9, 5.0, 0.8, 7.0),
-    rect(-8, 8.9, 2.4, 0.5),
-    // Lounge: sofas, coffee table, planters.
-    rect(2.5, 7.8, 2.4, 1.0),
-    rect(9.5, 7.8, 2.4, 1.0),
-    rect(6, 6.3, 1.6, 0.7),
-    rect(1.0, 1.6, 0.7, 0.7),
-    rect(13.6, 1.6, 0.7, 0.7),
-  ],
+/** Segmen dinding dalam per lantai, untuk render. */
+export const PARTITIONS_BY_FLOOR: Record<number, WallSegment[]> = {
+  1: PARTITION_FLOOR_1,
+  2: PARTITION_FLOOR_2,
 }
 
-/** All solid colliders per floor. Floor 1 keeps the historic list above. */
+/** Sisi anak tangga: pembatas tipis di kedua sisi jalur tangga lantai 1.
+ *  Ujung selatan (z 0,6..3,6) dibiarkan terbuka sebagai mulut tangga. */
+const STAIR_SIDES: Rect[] = [
+  { minX: -8.4, maxX: -8.0, minZ: -3.6, maxZ: 0.6 },
+  { minX: -6.6, maxX: -6.2, minZ: -3.6, maxZ: 0.6 },
+]
+
+/** Bentuk solid lantai 1: furnitur, dinding, blok kamar mandi. */
+const GROUND_COLLIDERS: Rect[] = [
+  ...DESKS.map((d) => rect(d.x, d.z, 2.0, 1.1)),
+  rect(DINING_TABLE.x, DINING_TABLE.z, DINING_TABLE.w, DINING_TABLE.d),
+  // Dapur: deretan meja dapur di dinding selatan dan kulkas.
+  rect(3.5, 5.15, 7.0, 0.5),
+  rect(7.9, 5.0, 0.9, 0.9),
+  // Ruang tamu: sofa, meja kopi, konsol TV.
+  rect(-2.8, -3.1, 2.4, 1.0),
+  rect(-2.8, -4.15, 1.2, 0.6),
+  rect(-2.8, -5.1, 2.2, 0.4),
+  // Tanaman sudut.
+  rect(-7.9, -4.9, 0.7, 0.7),
+  rect(8.05, -0.3, 0.7, 0.7),
+  // Blok kamar mandi lantai 1 (pintu dekoratif, tidak bisa dimasuki).
+  { minX: -6.2, maxX: -4.4, minZ: 3.8, maxZ: 5.4 },
+  ...PARTITION_FLOOR_1.map(wallRect),
+  ...STAIR_SIDES,
+]
+
+/** Bentuk solid lantai 2: furnitur, dinding, blok kamar mandi, pagar balkon. */
+const UPPER_COLLIDERS: Rect[] = [
+  rect(OWNER_DESK.x, OWNER_DESK.z, 2.6, 1.3),
+  // Kamar tidur: ranjang, lemari, nakas.
+  rect(6.8, 3.2, 2.2, 3.0),
+  rect(2.5, 1.1, 1.6, 0.6),
+  rect(5.6, 1.1, 0.6, 0.6),
+  // Ruang santai: sofa, meja kopi, konsol TV.
+  rect(-5.6, 3.0, 1.0, 2.4),
+  rect(-4.6, 3.0, 0.6, 1.2),
+  rect(-1.5, 5.1, 2.2, 0.4),
+  // Rak ruang kerja Owner dan tanaman.
+  rect(2.0, -5.1, 1.6, 0.4),
+  rect(-0.5, -4.9, 0.7, 0.7),
+  // Blok kamar mandi lantai 2 (pintu dekoratif, tidak bisa dimasuki).
+  { minX: -6.2, maxX: -4.0, minZ: 3.4, maxZ: 5.4 },
+  // Pagar balkon: hanya tepi luar yang menghalangi.
+  { minX: -6.2, maxX: 1.0, minZ: 6.95, maxZ: 7.05 },
+  { minX: -6.25, maxX: -6.15, minZ: 5.4, maxZ: 7.0 },
+  { minX: 0.95, maxX: 1.05, minZ: 5.4, maxZ: 7.0 },
+  ...PARTITION_FLOOR_2.map(wallRect),
+]
+
+/** Semua bentuk solid per lantai. Lubang tangga ditangani khusus di
+ *  collides(): di bawah permukaan lantai 2, lubang itu jalur tangga. */
 export const COLLIDERS_BY_FLOOR: Record<number, Rect[]> = {
   1: GROUND_COLLIDERS,
-  2: [
-    ...DESKS.filter((d) => d.floor === 2).map((d) => rect(d.x, d.z, 2.0, 1.1)),
-    ...PARTITION_NORTH.map(wallRect),
-    ...PARTITION_SOUTH.map(wallRect),
-    ...SHARED_UPPER,
-    ...FURNITURE_COLLIDERS[2],
-  ],
-  3: [
-    ...DESKS.filter((d) => d.floor === 3).map((d) => rect(d.x, d.z, 2.0, 1.1)),
-    ...PARTITION_NORTH.map(wallRect),
-    ...PARTITION_SOUTH.map(wallRect),
-    ...SHARED_UPPER,
-    ...FURNITURE_COLLIDERS[3],
-  ],
+  2: UPPER_COLLIDERS,
 }
 
-/** Partition segments per floor, for rendering the glass/wood dividers. */
-export const PARTITIONS_BY_FLOOR: Record<number, WallSegment[]> = {
-  2: [...PARTITION_NORTH, ...PARTITION_SOUTH],
-  3: [...PARTITION_NORTH, ...PARTITION_SOUTH],
-}
-
-/** Lift shaft wall segments, rendered solid (not glass). */
-export const LIFT_SHAFT_SEGMENTS: WallSegment[] = LIFT_SHAFT
-
-export const GROUND_CIRCLES: Circle[] = []
-
-/** Exterior colliders: fountain, trees, parked cars, benches. */
+/** Lingkaran penghalang di halaman: pohon dan tiang teras. */
 export const SITE_CIRCLES: Circle[] = [
-  { cx: 0, cz: -20, r: 2.6 },
-  { cx: 20, cz: -12, r: 0.6 },
-  { cx: 24, cz: -17, r: 0.6 },
-  { cx: 28, cz: -11, r: 0.6 },
-  { cx: -14, cz: -20, r: 0.6 },
-  { cx: 14, cz: -24, r: 0.6 },
-  { cx: -24, cz: -20, r: 0.6 },
+  { cx: -14, cz: -9, r: 0.6 },
+  { cx: 12, cz: -10, r: 0.6 },
+  { cx: 17, cz: 4, r: 0.6 },
+  { cx: -17, cz: 8, r: 0.6 },
+  { cx: 8, cz: 12, r: 0.6 },
+  { cx: -6.6, cz: -7.9, r: 0.15 },
+  { cx: -2.4, cz: -7.9, r: 0.15 },
 ]
 
+/** Penghalang halaman: pagar (dengan celah gerbang), mobil, bangku. */
 export const SITE_COLLIDERS: Rect[] = [
-  rect(-26, -4, 2.0, 4.6),
-  rect(-26, 2, 2.0, 4.6),
-  rect(-31, -4, 2.0, 4.6),
-  rect(-31, 2, 2.0, 4.6),
-  rect(-6, -20, 1.8, 0.6),
-  rect(6, -20, 1.8, 0.6),
-  rect(22, -18, 1.8, 0.6),
+  rect(-13.7, -13.5, 16.6, 0.3),
+  rect(9.2, -13.5, 25.6, 0.3),
+  rect(14.5, -6, 2.0, 4.6),
+  rect(-12, -9.5, 1.8, 0.6),
 ]
-
-export const ROOF_CIRCLES: Circle[] = [{ cx: 8, cz: 4, r: 1.4 }]
-export const ROOF_COLLIDERS: Rect[] = [rect(-11, -6, 3.0, 2.0)]
 
 export interface Waypoint {
   id: string
@@ -294,160 +208,50 @@ export interface Waypoint {
   links: string[]
 }
 
-/** Room plan for one upper-floor room. The door sits in a gap of the room's
- *  partition wall; the interior node sits on the room's clear aisle, and
- *  desk approaches link to it along the aisle, so every walk segment stays
- *  clear of furniture. */
-export type RoomKind =
-  | 'programmer'
-  | 'design'
-  | 'content'
-  | 'focus'
-  | 'research'
-  | 'marketing'
-  | 'meetingSmall'
-  | 'hr'
-  | 'pm'
-  | 'meetingLarge'
-  | 'library'
-  | 'command'
-  | 'server'
-  | 'lounge'
-
-export interface RoomPlan {
-  /** Interior waypoint id, also the desk-approach link target. */
-  id: string
-  doorId: string
-  name: string
-  kind: RoomKind
-  minX: number
-  maxX: number
-  minZ: number
-  maxZ: number
-  doorX: number
-  doorZ: number
-  interiorX: number
-  interiorZ: number
-  corridorLink: string
-}
-
-const room = (
-  floor: number,
-  id: string,
-  name: string,
-  kind: RoomKind,
-  minX: number,
-  maxX: number,
-  minZ: number,
-  maxZ: number,
-  doorX: number,
-  doorZ: number,
-  interiorX: number,
-  interiorZ: number,
-  corridor: 'W' | 'C' | 'E',
-): RoomPlan => ({
-  id,
-  doorId: `${id}Door`,
-  name,
-  kind,
-  minX,
-  maxX,
-  minZ,
-  maxZ,
-  doorX,
-  doorZ,
-  interiorX,
-  interiorZ,
-  corridorLink: `f${floor}Corr${corridor}`,
-})
-
-/** Rooms kept across the 3 floors. Ground floor keeps the owner office,
- *  lobby, workspace and meeting room; the rooftop lounge sits on the roof
- *  terrace. Rooms dropped or merged in the 3-floor rebuild are listed in
- *  TEST_REPORT.md. */
-export const ROOM_PLANS: Record<number, RoomPlan[]> = {
-  2: [
-    room(2, 'f2Prog', 'Ruang Programmer', 'programmer', -4.5, 3.2, -9.3, -2.5, -0.7, -2.5, -0.7, -5.5, 'C'),
-    room(2, 'f2Sistem', 'Ruang Penyusun Sistem', 'design', 3.2, 10.5, -9.3, -2.5, 6.8, -2.5, 6.8, -5.5, 'E'),
-    room(2, 'f2Meeting', 'Ruang Meeting Kecil', 'meetingSmall', -14.3, -2, 0.5, 9.3, -7.5, 0.5, -7.5, 4.3, 'W'),
-    room(2, 'f2Focus', 'Focus Pods', 'focus', -2, 14.3, 0.5, 9.3, 6, 0.5, 6, 4.3, 'E'),
-  ],
-  3: [
-    room(3, 'f3Analis', 'Ruang Analis dan Data', 'research', -4.5, 3.2, -9.3, -2.5, -0.7, -2.5, -0.7, -5.5, 'C'),
-    room(3, 'f3Meeting', 'Ruang Meeting Besar', 'meetingLarge', 3.2, 10.5, -9.3, -2.5, 6.8, -2.5, 6.8, -4.6, 'E'),
-    room(3, 'f3Server', 'Ruang Server', 'server', -14.3, -2, 0.5, 9.3, -7.5, 0.5, -7.5, 4.3, 'W'),
-    room(3, 'f3Lounge', 'Lounge', 'lounge', -2, 14.3, 0.5, 9.3, 6, 0.5, 6, 4.3, 'E'),
-  ],
-}
-
-function deskApproach(desk: DeskSpot): Waypoint {
-  return {
-    id: `${desk.id}-approach`,
-    x: desk.x,
-    z: desk.z + 2.1,
-    y: desk.y,
-    links: [desk.link ?? 'workspaceMid'],
-  }
-}
-
-/** Waypoint graph for one upper floor: lift, lift hall, corridor spine,
- *  room doors and room interiors. Desk approaches are added by deskApproach. */
-function upperFloorWaypoints(floor: number): Waypoint[] {
-  const y = FLOOR_BASE_Y[floor]
-  const rooms = ROOM_PLANS[floor]
-  const lift = liftNodeForFloor(floor)
-  const hall = `f${floor}LiftHall`
-  const corrW = `f${floor}CorrW`
-  const corrC = `f${floor}CorrC`
-  const corrE = `f${floor}CorrE`
-  const doorsFor = (corr: string) => rooms.filter((r) => r.corridorLink === corr).map((r) => r.doorId)
-  const wps: Waypoint[] = [
-    { id: lift, x: -6.75, z: -5.4, y, links: [hall] },
-    { id: hall, x: -6.75, z: -3.6, y, links: [lift, corrW] },
-    // Corridor nodes sit on the door columns so every door approach runs
-    // straight through its gap instead of clipping a partition corner.
-    { id: corrW, x: -7.5, z: -1, y, links: [hall, corrC, ...doorsFor(corrW)] },
-    { id: corrC, x: -0.7, z: -1, y, links: [corrW, corrE, ...doorsFor(corrC)] },
-    { id: corrE, x: 6.4, z: -1, y, links: [corrC, ...doorsFor(corrE)] },
-  ]
-  for (const r of rooms) {
-    wps.push({ id: r.doorId, x: r.doorX, z: r.doorZ, y, links: [r.corridorLink, r.id] })
-    const approaches = DESKS.filter((d) => d.link === r.id).map((d) => `${d.id}-approach`)
-    wps.push({ id: r.id, x: r.interiorX, z: r.interiorZ, y, links: [r.doorId, ...approaches] })
-  }
-  return wps
-}
-
+/** Graf waypoint rumah. Tangga adalah rantai node dari lantai 1 ke lantai 2
+ *  dengan tinggi y yang naik bertahap; mesin simulasi menginterpolasi y
+ *  di sepanjang tiap ruas, jadi karakter berjalan menaiki tangga, bukan
+ *  berpindah. Setiap tautan bersifat dua arah. */
 export const WAYPOINTS: Waypoint[] = [
-  { id: 'entrance', x: -10, z: -8.6, y: 0, links: ['lobby', 'doorOut', 'liftLobby'] },
-  { id: 'doorOut', x: -10, z: -11.6, y: 0, links: ['entrance', 'pathJunction'] },
-  { id: 'lobby', x: -7.6, z: -4.2, y: 0, links: ['entrance', 'corridorW', 'receptionFront', 'liftLobby'] },
-  { id: 'receptionFront', x: -8.8, z: -6, y: 0, links: ['lobby'] },
-  { id: 'liftLobby', x: -6.5, z: -8.4, y: 0, links: ['lobby', 'entrance'] },
-  { id: 'corridorW', x: -4, z: -5, y: 0, links: ['lobby', 'corridorC', 'ceoDoor'] },
-  { id: 'corridorC', x: -4, z: 1, y: 0, links: ['corridorW', 'corridorE', 'workspaceMid', 'ceoDoor'] },
-  { id: 'corridorE', x: 4, z: 1, y: 0, links: ['corridorC', 'workspaceMid', 'meetingDoor'] },
-  { id: 'workspaceMid', x: 4, z: -2, y: 0, links: ['corridorC', 'corridorE', 'workspaceSouth', 'desk-1-approach', 'desk-2-approach'] },
-  { id: 'workspaceSouth', x: 4, z: 4.1, y: 0, links: ['workspaceMid'] },
-  ...DESKS.map(deskApproach),
-  ...[2, 3].flatMap(upperFloorWaypoints),
-  { id: 'ceoDoor', x: -5.6, z: 5, y: 0, links: ['corridorW', 'corridorC', 'ceoFront'] },
-  { id: 'ceoFront', x: -9.4, z: 6, y: 0, links: ['ceoDoor'] },
-  { id: 'meetingDoor', x: 4.2, z: 5.6, y: 0, links: ['corridorE', 'meetingFront'] },
-  { id: 'meetingFront', x: 10, z: 5.0, y: 0, links: ['meetingDoor'] },
-  { id: 'pathJunction', x: -10, z: -15, y: 0, links: ['doorOut', 'plazaNorth', 'gardenPath', 'parkingPath'] },
-  { id: 'plazaNorth', x: 0, z: -16.6, y: 0, links: ['pathJunction', 'plazaWest', 'plazaEast'] },
-  { id: 'plazaWest', x: -4.8, z: -20, y: 0, links: ['plazaNorth', 'plazaSouth'] },
-  { id: 'plazaEast', x: 4.8, z: -20, y: 0, links: ['plazaNorth', 'plazaSouth', 'gardenPath'] },
-  { id: 'plazaSouth', x: 0, z: -23.4, y: 0, links: ['plazaWest', 'plazaEast'] },
-  { id: 'gardenPath', x: 16, z: -15, y: 0, links: ['pathJunction', 'plazaEast', 'garden'] },
-  { id: 'garden', x: 24, z: -14, y: 0, links: ['gardenPath'] },
-  { id: 'parkingPath', x: -20, z: -12, y: 0, links: ['pathJunction', 'parking'] },
-  { id: 'parking', x: -27, z: -8, y: 0, links: ['parkingPath'] },
-  { id: 'liftRoof', x: 8, z: 1.6, y: ROOF_Y, links: ['roofWest'] },
-  { id: 'roofWest', x: 5.5, z: 3.2, y: ROOF_Y, links: ['liftRoof', 'roofNorth'] },
-  { id: 'roofNorth', x: 5.5, z: 5.5, y: ROOF_Y, links: ['roofWest', 'roofLounge'] },
-  { id: 'roofLounge', x: 8, z: 6.2, y: ROOF_Y, links: ['roofNorth'] },
+  // Halaman depan: gerbang, jalan setapak, teras, pintu masuk.
+  { id: 'gate', x: -4.5, z: -15, y: 0, links: ['pathMid'] },
+  { id: 'pathMid', x: -4.5, z: -11.5, y: 0, links: ['gate', 'teras'] },
+  { id: 'teras', x: -4.5, z: -7.3, y: 0, links: ['pathMid', 'entrance'] },
+  { id: 'entrance', x: -4.5, z: -5.0, y: 0, links: ['teras', 'tamu'] },
+  // Lantai 1: ruang tamu, ruang kerja, dapur, tangga.
+  { id: 'tamu', x: -5.5, z: -1.5, y: 0, links: ['entrance', 'kerjaDoor', 'koridor'] },
+  { id: 'kerjaDoor', x: -1.2, z: 0.2, y: 0, links: ['tamu', 'kerja'] },
+  { id: 'kerja', x: 3.5, z: -2.0, y: 0, links: ['kerjaDoor', 'dapurDoor', 'desk-1-approach', 'desk-2-approach', 'desk-3-approach', 'desk-4-approach'] },
+  { id: 'desk-1-approach', x: 0.0, z: -2.2, y: 0, links: ['kerja'] },
+  { id: 'desk-2-approach', x: 2.4, z: -2.2, y: 0, links: ['kerja'] },
+  { id: 'desk-3-approach', x: 4.8, z: -2.2, y: 0, links: ['kerja'] },
+  { id: 'desk-4-approach', x: 7.2, z: -2.2, y: 0, links: ['kerja'] },
+  { id: 'dapurDoor', x: 3.8, z: 1.2, y: 0, links: ['kerja', 'dapur'] },
+  { id: 'dapur', x: 3.8, z: 2.0, y: 0, links: ['dapurDoor', 'koridor'] },
+  { id: 'koridor', x: -5.9, z: 2.2, y: 0, links: ['dapur', 'tamu', 'stairSouth'] },
+  // Tangga: kaki di selatan (z 3,9), puncak di utara (z -3,3).
+  { id: 'stairSouth', x: -7.3, z: 5.0, y: 0, links: ['koridor', 'stairBase'] },
+  { id: 'stairBase', x: -7.3, z: 3.9, y: 0, links: ['stairSouth', 'stair1'] },
+  { id: 'stair1', x: -7.3, z: 2.1, y: 0.74, links: ['stairBase', 'stair2'] },
+  { id: 'stair2', x: -7.3, z: 0.3, y: 1.63, links: ['stair1', 'stair3'] },
+  { id: 'stair3', x: -7.3, z: -1.5, y: 2.52, links: ['stair2', 'stair4'] },
+  { id: 'stair4', x: -7.3, z: -2.7, y: 3.12, links: ['stair3', 'stairTop'] },
+  { id: 'stairTop', x: -7.3, z: -3.3, y: 3.56, links: ['stair4', 'landing'] },
+  // Lantai 2: bordes, koridor, ruang kerja Owner, ruang santai, kamar, balkon.
+  { id: 'landing', x: -7.3, z: -4.5, y: 3.56, links: ['stairTop', 'corrNW'] },
+  { id: 'corrNW', x: -5.0, z: -4.5, y: 3.56, links: ['landing', 'corrN'] },
+  { id: 'corrN', x: -5.0, z: -1.8, y: 3.56, links: ['corrNW', 'ownerDoor', 'corrC'] },
+  { id: 'ownerDoor', x: -1.0, z: -1.8, y: 3.56, links: ['corrN', 'ownerRoom'] },
+  { id: 'ownerRoom', x: 3.5, z: -2.5, y: 3.56, links: ['ownerDoor', 'ownerDesk-approach', 'bedDoor'] },
+  { id: 'ownerDesk-approach', x: 5.5, z: -2.2, y: 3.56, links: ['ownerRoom'] },
+  { id: 'corrC', x: -3.8, z: -1.0, y: 3.56, links: ['corrN', 'santaiDoor'] },
+  { id: 'santaiDoor', x: -3.8, z: 0.6, y: 3.56, links: ['corrC', 'santai'] },
+  { id: 'santai', x: -3.4, z: 3.0, y: 3.56, links: ['santaiDoor', 'bedroom', 'balkonDoor'] },
+  { id: 'bedDoor', x: 3.8, z: 0.6, y: 3.56, links: ['ownerRoom', 'bedCorr'] },
+  { id: 'bedCorr', x: 3.8, z: 1.6, y: 3.56, links: ['bedDoor', 'bedroom'] },
+  { id: 'bedroom', x: 5.0, z: 3.0, y: 3.56, links: ['bedCorr', 'santai'] },
+  { id: 'balkonDoor', x: -3.3, z: 5.4, y: 3.56, links: ['santai', 'balkon'] },
+  { id: 'balkon', x: -3.3, z: 6.2, y: 3.56, links: ['balkonDoor'] },
 ]
 
 const WAYPOINT_MAP = new Map(WAYPOINTS.map((w) => [w.id, w]))
@@ -513,56 +317,111 @@ function rectHits(rects: Rect[], x: number, z: number, radius: number): boolean 
   )
 }
 
-/** True when a character circle at (x, z, y) would overlap a solid shape.
- *  Floors 2-3 use their own collider sets; outside a floor plate is solid. */
+/** Celah pintu depan di dinding utara lantai 1. */
+const FRONT_DOOR_GAP = { minX: -5.4, maxX: -3.6 }
+
+/** True when a character circle at (x, z, y) would overlap a solid shape. */
 export function collides(x: number, z: number, y: number, radius: number): boolean {
   const floor = floorOfY(y)
-  if (floor === 4) {
-    if (x < ROOF_BOUNDS.minX || x > ROOF_BOUNDS.maxX || z < ROOF_BOUNDS.minZ || z > ROOF_BOUNDS.maxZ) return true
-    return rectHits(ROOF_COLLIDERS, x, z, radius) || circleHits(ROOF_CIRCLES, x, z, radius)
+  if (floor === 2) {
+    // Lubang tangga: di bawah permukaan lantai 2, jalurnya bisa dilalui
+    // (karakter sedang menaiki tangga). Di permukaan, lubang itu solid.
+    if (
+      x > STAIR_OPENING.minX &&
+      x < STAIR_OPENING.maxX &&
+      z > STAIR_OPENING.minZ &&
+      z < STAIR_OPENING.maxZ
+    ) {
+      return y >= 3.3
+    }
+    // Balkon: hanya pagar tepinya yang menghalangi.
+    if (
+      x > BALCONY_BOUNDS.minX &&
+      x < BALCONY_BOUNDS.maxX &&
+      z > BALCONY_BOUNDS.minZ &&
+      z < BALCONY_BOUNDS.maxZ
+    ) {
+      return rectHits(COLLIDERS_BY_FLOOR[2], x, z, radius)
+    }
+    const inside =
+      x > INTERIOR_BOUNDS.minX &&
+      x < INTERIOR_BOUNDS.maxX &&
+      z > INTERIOR_BOUNDS.minZ &&
+      z < INTERIOR_BOUNDS.maxZ
+    if (inside) return rectHits(COLLIDERS_BY_FLOOR[2], x, z, radius)
+    return true
   }
-  const inside = x > INTERIOR_BOUNDS.minX && x < INTERIOR_BOUNDS.maxX && z > INTERIOR_BOUNDS.minZ && z < INTERIOR_BOUNDS.maxZ
-  if (inside) return rectHits(COLLIDERS_BY_FLOOR[floor] ?? [], x, z, radius)
-  if (floor !== 1) return true
-  if (x < SITE_BOUNDS.minX || x > SITE_BOUNDS.maxX || z < SITE_BOUNDS.minZ || z > SITE_BOUNDS.maxZ) return true
-  if (rectHits(SITE_COLLIDERS, x, z, radius) || circleHits(SITE_CIRCLES, x, z, radius)) return true
-  // The building shell blocks walking except through the entrance door gap.
-  if (x > BUILDING.minX - radius && x < BUILDING.maxX + radius && z > BUILDING.minZ - radius && z < BUILDING.maxZ + radius) {
-    const inDoorGap = x > -11.2 && x < -8.8
+  // Lantai 1.
+  const inside =
+    x > INTERIOR_BOUNDS.minX &&
+    x < INTERIOR_BOUNDS.maxX &&
+    z > INTERIOR_BOUNDS.minZ &&
+    z < INTERIOR_BOUNDS.maxZ
+  if (inside) return rectHits(COLLIDERS_BY_FLOOR[1], x, z, radius)
+  if (x < SITE_BOUNDS.minX || x > SITE_BOUNDS.maxX || z < SITE_BOUNDS.minZ || z > SITE_BOUNDS.maxZ) {
+    return true
+  }
+  // Dinding luar: solid kecuali celah pintu depan di dinding utara.
+  const inNorthBand = z > INTERIOR_BOUNDS.minZ - 0.45 && z < INTERIOR_BOUNDS.minZ + 0.15
+  const inSouthBand = z > INTERIOR_BOUNDS.maxZ - 0.15 && z < INTERIOR_BOUNDS.maxZ + 0.45
+  const inWestBand = x > INTERIOR_BOUNDS.minX - 0.45 && x < INTERIOR_BOUNDS.minX + 0.15
+  const inEastBand = x > INTERIOR_BOUNDS.maxX - 0.15 && x < INTERIOR_BOUNDS.maxX + 0.45
+  if (inNorthBand || inSouthBand || inWestBand || inEastBand) {
+    const inDoorGap =
+      inNorthBand && x > FRONT_DOOR_GAP.minX - 0.1 && x < FRONT_DOOR_GAP.maxX + 0.1
     if (!inDoorGap) return true
   }
+  if (rectHits(SITE_COLLIDERS, x, z, radius) || circleHits(SITE_CIRCLES, x, z, radius)) return true
   return false
 }
+
+/** Daftar ruangan untuk panel Rumah. */
+export interface RoomInfo {
+  name: string
+  detail: string
+}
+
+export const ROOMS: RoomInfo[] = [
+  { name: 'Teras', detail: 'Lantai 1' },
+  { name: 'Ruang tamu', detail: 'Lantai 1' },
+  { name: 'Ruang kerja bersama', detail: 'Lantai 1' },
+  { name: 'Dapur dan ruang makan', detail: 'Lantai 1' },
+  { name: 'Kamar mandi', detail: 'Lantai 1' },
+  { name: 'Tangga', detail: 'Lantai 1 ke 2' },
+  { name: 'Ruang kerja Owner', detail: 'Lantai 2' },
+  { name: 'Kamar tidur', detail: 'Lantai 2' },
+  { name: 'Ruang santai', detail: 'Lantai 2' },
+  { name: 'Balkon', detail: 'Lantai 2' },
+  { name: 'Kamar mandi', detail: 'Lantai 2' },
+]
 
 /** Resolve a schedule location string to a waypoint id and a pose target. */
 export function resolveLocation(
   location: string,
-  agentId: string,
   deskId: string,
-  _meetingChairIndex: number,
-): { nodeId: string; pose: 'stand' | 'sitDesk' | 'sitMeeting' | 'sitCeo' | 'lounge' } {
+): { nodeId: string; pose: 'stand' | 'sitDesk' | 'sitOwner' | 'lounge' } {
   switch (location) {
     case 'desk':
       return { nodeId: `${deskId}-approach`, pose: 'sitDesk' }
-    case 'meeting':
-      return { nodeId: 'meetingFront', pose: 'sitMeeting' }
-    case 'ceoDesk':
-      return { nodeId: 'ceoFront', pose: 'sitCeo' }
-    case 'roof':
-      return { nodeId: 'roofLounge', pose: 'lounge' }
+    case 'ownerDesk':
+      return { nodeId: 'ownerDesk-approach', pose: 'sitOwner' }
+    case 'santai':
+      return { nodeId: 'santai', pose: 'lounge' }
+    case 'tamu':
+      return { nodeId: 'tamu', pose: 'stand' }
+    case 'dapur':
+      return { nodeId: 'dapur', pose: 'stand' }
+    case 'bedroom':
+      return { nodeId: 'bedroom', pose: 'stand' }
+    case 'balkon':
+      return { nodeId: 'balkon', pose: 'stand' }
+    case 'teras':
+      return { nodeId: 'teras', pose: 'stand' }
     case 'entrance':
       return { nodeId: 'entrance', pose: 'stand' }
-    case 'lobby':
-      return { nodeId: 'lobby', pose: 'stand' }
-    case 'plaza':
-      return { nodeId: agentId === 'owner' ? 'plazaSouth' : 'plazaWest', pose: 'stand' }
-    case 'garden':
-      return { nodeId: 'garden', pose: 'stand' }
+    case 'gate':
+      return { nodeId: 'gate', pose: 'stand' }
     default:
-      return { nodeId: 'lobby', pose: 'stand' }
+      return { nodeId: 'tamu', pose: 'stand' }
   }
-}
-
-export function meetingChairSpot(index: number): { x: number; z: number; heading: number } {
-  return MEETING_CHAIRS[index % MEETING_CHAIRS.length]
 }

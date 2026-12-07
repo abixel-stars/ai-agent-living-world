@@ -12,7 +12,6 @@ export type ActivityKind =
   | 'meeting'
   | 'break'
   | 'lounging'
-  | 'inLift'
 
 export type Vec3Tuple = [number, number, number]
 

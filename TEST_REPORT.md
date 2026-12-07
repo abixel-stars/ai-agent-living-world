@@ -364,3 +364,61 @@ Tafsir yang dipakai (kata-kata Abi adalah otoritas; tafsir dicatat di sini):
   NOT MEASURED / NOT TESTED.
 - Tidak ada file .env yang dibuat; hanya .env.example. Tidak ada
   panggilan backend atau secret. Tidak ada push atau deploy.
+
+## Rebuild rumah biasa 2 lantai (2026-12-07)
+
+Bagian ini menggantikan seluruh bagian gedung kantor di atas: gedung
+kantor 3 lantai, 7 karakter, lift, dan ruangan kantor SUDAH TIDAK ADA.
+Perintah Abi 2026-12-07: rumah biasa saja, bukan gedung, agent hanya 4
+(Programmer, Eksekutor, Planner, Audit), Abi tetap di rumah sebagai
+Owner, 2 lantai, tata letak dirombak. Tidak ada deploy: paket localhost
+saja, tidak ada push GitHub.
+
+Yang berubah: denah, roster, jadwal, dan mesin simulasi ditulis ulang
+untuk rumah. Dunia 3D baru: halaman berpagar (gerbang, jalan setapak,
+teras, pohon, semak, lampu, bangku, satu mobil, papan nama kecil di
+pagar), rumah 2 lantai (teras, ruang tamu, ruang kerja bersama 4 meja,
+dapur dan ruang makan, kamar mandi, tangga; lantai 2: ruang kerja
+Owner, kamar tidur, ruang santai dan balkon, kamar mandi, pagar lubang
+tangga). Lift dihapus total: karakter naik turun lewat tangga, tinggi
+mengikuti anak tangga. Roster: Bimo (Programmer), Rizky (Planner), Ayu
+(Audit), Fajar (Eksekutor), plus Abi (Owner); Sari, Kirana, dan semua
+karakter lain dihapus. Layar login dan gate demo TIDAK disentuh.
+Kamera, pemilih lantai (1-2), tampilan dollhouse (sembunyikan atap),
+panel, ticker, jeda/kecepatan, dan panel jujur "bukan pekerjaan AI
+nyata" dipertahankan. Base Vite diubah ke './' agar paket localhost
+berjalan dari root server statis mana pun.
+
+| # | Item rebuild rumah | Hasil | Catatan |
+|---|------|-------|---------|
+| 1 | Build dan typecheck | PASS | `npm run build` (tsc strict + vite) lolos 0 error. Satu peringatan ukuran chunk (three.js, 1,2 MB) bukan error. Tidak ada file .env; hanya .env.example kosong. |
+| 2 | Larangan kata yang dilarang dan em/en dash | PASS | Grep: 0 kemunculan kata yang dilarang dan 0 em dash/en dash di src, index.html, README, dan bundle build (JS+CSS). |
+| 3 | Validasi graf waypoint dan collision | PASS | Skrip node atas bundle layout.ts (esbuild): simetri tautan 35 waypoint, semua waypoint terjangkau dari pintu masuk, semua lokasi jadwal ter-resolve, tiap segmen jalan disampling tiap 0,1 m dengan tinggi terinterpolasi dan radius 0,35 (radius mesin) terhadap collides(): lolos. Tiga bug rute ditemukan skrip ini dan diperbaiki: jalur dapur memotong sudut dinding, pintu balkon terjepit blok kamar mandi dan konsol TV, dan pintu kamar memotong sudut partisi. |
+| 4 | Verifikasi lokal paket | PASS | dist/ disajikan python http.server di localhost: index HTTP 200, bundle JS HTTP 200 dan SHA-256 sama dengan build segar (38867f80...), favicon HTTP 200, tidak ada referensi absolut /ai-agent-living-world/ di index.html. Zip localhost berisi isi dist/ di root + CARA_JALAN.txt, tanpa node_modules/source/.env. |
+| 5 | Layar login | PASS | Screenshot headless (chrome-headless-shell, SwiftShader): kartu login tampil utuh, judul tidak terpotong, heading Mode Demo dan tombol Masuk Mode Demo ada, catatan jujur login live belum aktif ada. Nol console error. |
+| 6 | Eksterior rumah | PASS | Screenshot headless lewat harness render sementara (sesi demo dipreset, harness dihapus sesudahnya, tidak ikut paket): rumah 2 lantai beratap pelana, cerobong, teras bertiang, pagar dan gerbang, jalan, mobil, pohon, dan label karakter di pintu masuk tampil benar. Tidak ada geometri melayang. |
+| 7 | Tampilan dollhouse (atap disembunyikan) | PASS | Screenshot headless yang sama: atap hilang, interior lantai 2 (partisi, kusen pintu, furnitur, balkon berpagar) terlihat dari atas. |
+| 8 | Tampilan lantai 2 membumi | PASS | Screenshot headless yang sama: hanya lantai 2 yang tampil, di permukaan tanah, tidak mengambang; balkon dan pagar lubang tangga terlihat; tidak ada label karakter (semua karakter masih di lantai 1 pada 07.01, sesuai isolasi lantai). |
+| 9 | Penamaan | PASS | Wordmark Agent Automation Corp di top bar, sidebar, layar login, dan papan nama pagar, dari satu konstanta. |
+
+## Tidak diuji pada rebuild rumah
+
+- Satu siklus jadwal penuh sampai selesai (termasuk karakter menaiki
+  tangga dan duduk di meja/sofa dari waktu ke waktu): NOT TESTED.
+  Mesin dan graf divalidasi statis (butir 3), gerakan naik tangga
+  diinterpolasi di kode, tetapi belum diamati sampai selesai.
+- Mode Follow mengikuti karakter yang berjalan: NOT TESTED.
+- Gerakkan Abi (click-to-move), termasuk klik pada tampilan lantai 2:
+  NOT TESTED. Logika ground-plane dipertahankan dan kini memakai tinggi
+  lantai yang ditampilkan; belum diklik sungguhan.
+- Interior lantai 1 dari dekat (dari dalam ruangan): NOT TESTED.
+  Interior lantai 1 memakai jalur kode yang sama dengan lantai 2 yang
+  terverifikasi lewat screenshot, tetapi belum difoto dari dalam.
+- Sentuhan di ponsel sungguhan, FPS, dan memori: NOT TESTED.
+- Teks layar login masih menyebut "gedung dan ruang kerja": dibiarkan,
+  karena file layar login dilarang disentuh pada rebuild ini.
+- Label nama karakter (HTML) tidak terhalang dinding, sehingga label
+  karakter di dalam rumah terlihat menembus dinding dari luar
+  (keterbatasan lama, tidak berubah).
+- Karakter berkumpul di pintu masuk selama 25 menit virtual pertama
+  karena blok jadwal pertama adalah "tiba di rumah".

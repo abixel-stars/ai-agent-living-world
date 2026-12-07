@@ -2,14 +2,13 @@ import { Suspense } from 'react'
 import { Canvas } from '@react-three/fiber'
 import type { ThreeEvent } from '@react-three/fiber'
 import { useAppStore } from '../state/useAppStore'
-import { collides } from '../world/layout'
+import { FLOOR_BASE_Y, collides } from '../world/layout'
 import { simEngine } from '../simulation/engine'
 import { AgentLayer } from '../avatars/AgentLayer'
 import { SimulationDriver } from '../simulation/SimulationDriver'
-import { Campus } from '../world/Campus'
-import { HQBuilding } from '../world/HQBuilding'
-import { InteriorFloor } from '../world/InteriorFloor'
-import { UpperFloors } from '../world/UpperFloors'
+import { Yard } from '../world/Yard'
+import { House } from '../world/House'
+import { HouseInterior } from '../world/HouseInterior'
 import { CameraRig } from '../world/CameraRig'
 import { Lighting } from '../world/Lighting'
 
@@ -23,14 +22,19 @@ function GroundClickPlane(): React.ReactElement {
   const handleClick = (e: ThreeEvent<MouseEvent>): void => {
     if (!ownerMoveMode) return
     e.stopPropagation()
+    // The clicked floor is the floor currently shown: in the single-floor
+    // view the upper floor renders grounded, but logically the click is
+    // on that floor's height.
+    const floor = useAppStore.getState().floor
+    const y = FLOOR_BASE_Y[floor] ?? 0
     // Same body radius the engine uses: a blocked point is ignored by the
     // engine, so tell the user instead of staying silent.
-    if (collides(e.point.x, e.point.z, 0, 0.35)) {
+    if (collides(e.point.x, e.point.z, y, 0.35)) {
       useAppStore.getState().pushTicker('Titik itu terhalang, pilih titik lain untuk Abi.', 'info')
       return
     }
     if (simEngine && typeof simEngine.setOwnerDestination === 'function') {
-      simEngine.setOwnerDestination(e.point.x, e.point.z)
+      simEngine.setOwnerDestination(e.point.x, e.point.z, y)
     }
   }
 
@@ -58,7 +62,7 @@ export function WorldCanvas({ onCreated }: WorldCanvasProps): React.ReactElement
     <Canvas
       shadows
       dpr={DPR_BY_QUALITY[renderQuality]}
-      camera={{ position: [33, 28, -39], fov: 42, near: 0.5, far: 300 }}
+      camera={{ position: [24, 17, -27], fov: 42, near: 0.5, far: 300 }}
       gl={{ antialias: true, powerPreference: 'high-performance' }}
       onCreated={onCreated}
       onPointerMissed={() => closePanel()}
@@ -68,10 +72,9 @@ export function WorldCanvas({ onCreated }: WorldCanvasProps): React.ReactElement
       <Suspense fallback={null}>
         <Lighting />
         <CameraRig />
-        <Campus />
-        <HQBuilding />
-        <InteriorFloor />
-        <UpperFloors />
+        <Yard />
+        <House />
+        <HouseInterior />
         <AgentLayer />
         <SimulationDriver />
         <GroundClickPlane />

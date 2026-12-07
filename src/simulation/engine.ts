@@ -1,14 +1,11 @@
 import { useEffect, useState } from 'react'
 import { AGENTS, SCHEDULES } from '../data/worldData'
 import {
-  CEO_CHAIR,
   DESKS,
+  OWNER_CHAIR,
   collides,
   deskChair,
   findPath,
-  floorOfY,
-  liftNodeForFloor,
-  meetingChairSpot,
   nearestWaypoint,
   resolveLocation,
   waypoint,
@@ -19,7 +16,6 @@ import type { ActivityKind, AgentSnapshot, ScheduleBlock, Vec3Tuple } from '../t
  *  minutes since midnight starting at 07:00, so tick() converts it. */
 const DAY_START_MINUTES = 7 * 60
 const WALK_SPEED = 2.2
-const LIFT_SECONDS = 1.4
 const ARRIVE_DIST = 0.3
 const CUSTOM_ARRIVE_DIST = 0.25
 const BODY_RADIUS = 0.35
@@ -33,37 +29,28 @@ export type RuntimeState = {
   label: string
   path: string[]
   pathIdx: number
-  pose: 'stand' | 'sitDesk' | 'sitMeeting' | 'sitCeo' | 'lounge'
+  pose: 'stand' | 'sitDesk' | 'sitOwner' | 'lounge'
   chair: { x: number; z: number; heading: number } | null
-  liftTimer: number
-  hidden: boolean
   scheduleIdx: number
   /** Seconds of blocked-wait remaining. Counts down in tick(). */
   waitUntil: number
-  meetingChair: number
   /** Owner direct-move destination. Overrides the schedule until arrival. */
   customTarget: { x: number; z: number } | null
-  /** Waypoint ids still to walk after a lift transit. Null when no lift is pending. */
-  liftPending: string[] | null
-  /** Lift waypoint id where the current transit ends. Null when not in a lift. */
-  liftExit: string | null
 }
 
 interface CharInfo {
   id: string
   deskId: string
-  meetingChair: number
   schedule: ScheduleBlock[]
 }
 
 function buildInfos(): CharInfo[] {
-  const infos: CharInfo[] = AGENTS.map((def, index) => ({
+  const infos: CharInfo[] = AGENTS.map((def) => ({
     id: def.id,
     deskId: def.deskId,
-    meetingChair: index,
     schedule: SCHEDULES[def.id] ?? [],
   }))
-  infos.push({ id: 'owner', deskId: '', meetingChair: 0, schedule: SCHEDULES.owner ?? [] })
+  infos.push({ id: 'owner', deskId: '', schedule: SCHEDULES.owner ?? [] })
   return infos
 }
 
@@ -112,14 +99,9 @@ export class SimEngine {
         pathIdx: 0,
         pose: 'stand',
         chair: null,
-        liftTimer: 0,
-        hidden: false,
         scheduleIdx: -1,
         waitUntil: 0,
-        meetingChair: info.meetingChair,
         customTarget: null,
-        liftPending: null,
-        liftExit: null,
       }
       this.runtime.set(info.id, rt)
       // Silent first assignment: no ticker event for the spawn state.
@@ -141,40 +123,21 @@ export class SimEngine {
       const desk = DESKS.find((d) => d.id === info.deskId)
       return desk ? deskChair(desk) : null
     }
-    if (pose === 'sitMeeting') {
-      const spot = meetingChairSpot(info.meetingChair)
-      return { x: spot.x, z: spot.z, heading: spot.heading }
-    }
-    if (pose === 'sitCeo') {
-      return { x: CEO_CHAIR.x, z: CEO_CHAIR.z, heading: CEO_CHAIR.heading }
+    if (pose === 'sitOwner') {
+      return { x: OWNER_CHAIR.x, z: OWNER_CHAIR.z, heading: OWNER_CHAIR.heading }
     }
     if (pose === 'lounge') {
-      // Lounge seat facing the umbrella at (8, 4) on the roof terrace.
-      return { x: 6.5, z: 4.5, heading: Math.atan2(8 - 6.5, 4 - 4.5) }
+      // Sofa in the upstairs lounge, facing east into the room.
+      return { x: -5.6, z: 3.0, heading: Math.PI / 2 }
     }
     return null
   }
 
-  /** Route from the character's current spot to a target waypoint id.
-   *  When the target is on the other level, route to the lift on this level
-   *  and keep the remainder after the lift in liftPending. */
-  private computeRoute(
-    rt: RuntimeState,
-    targetNodeId: string,
-  ): { path: string[]; liftPending: string[] | null; liftExit: string | null } {
+  /** Single BFS route over the waypoint graph. Stair nodes carry rising y,
+   *  so one path crosses floors with no lift machinery. */
+  private computeRoute(rt: RuntimeState, targetNodeId: string): string[] {
     const fromId = nearestWaypoint(rt.pos[0], rt.pos[2], rt.pos[1])
-    const from = waypoint(fromId)
-    const target = waypoint(targetNodeId)
-    if (floorOfY(from.y) === floorOfY(target.y)) {
-      return { path: findPath(fromId, targetNodeId), liftPending: null, liftExit: null }
-    }
-    const liftEntry = liftNodeForFloor(floorOfY(from.y))
-    const liftExit = liftNodeForFloor(floorOfY(target.y))
-    return {
-      path: findPath(fromId, liftEntry),
-      liftPending: findPath(liftExit, targetNodeId).slice(1),
-      liftExit,
-    }
+    return findPath(fromId, targetNodeId)
   }
 
   private applyBlock(
@@ -186,17 +149,14 @@ export class SimEngine {
     if (info.schedule.length === 0) return
     const idx = blockIndex(info.schedule, scheduleMinutes)
     const block = info.schedule[idx]
-    const resolved = resolveLocation(block.location, rt.id, info.deskId, rt.meetingChair)
+    const resolved = resolveLocation(block.location, info.deskId)
     rt.scheduleIdx = idx
     rt.label = block.label
     rt.pose = resolved.pose
     rt.chair = this.chairFor(resolved.pose, info)
     rt.customTarget = null
-    const route = this.computeRoute(rt, resolved.nodeId)
-    rt.path = route.path
+    rt.path = this.computeRoute(rt, resolved.nodeId)
     rt.pathIdx = 0
-    rt.liftPending = route.liftPending
-    rt.liftExit = route.liftExit
     this.setActivity(rt, 'walking', emit)
   }
 
@@ -213,29 +173,16 @@ export class SimEngine {
     this.setActivity(rt, arrivalActivity, emit)
   }
 
-  private enterLift(rt: RuntimeState): void {
-    rt.path = []
-    rt.pathIdx = 0
-    rt.hidden = true
-    rt.liftTimer = LIFT_SECONDS
-    this.setActivity(rt, 'inLift', true)
-  }
-
-  private completeLift(rt: RuntimeState, info: CharInfo): void {
-    const exit = waypoint(rt.liftExit ?? liftNodeForFloor(floorOfY(rt.pos[1])))
-    rt.pos = [exit.x, exit.y, exit.z]
-    rt.hidden = false
-    rt.liftTimer = 0
-    rt.liftExit = null
-    const pending = rt.liftPending
-    rt.liftPending = null
-    rt.path = pending ?? []
-    rt.pathIdx = 0
-    if (rt.path.length === 0 && rt.customTarget === null) {
-      this.applyArrival(rt, info, true)
-    } else {
-      this.setActivity(rt, 'walking', true)
+  /** Step toward a point. Returns false when the step is blocked by a
+   *  collider. A character whose current spot already collides (seated on
+   *  a sofa, whose seat sits inside the sofa footprint) may always step:
+   *  that is how a seated character stands up and walks clear. */
+  private tryStep(rt: RuntimeState, nx: number, nz: number): boolean {
+    if (collides(nx, nz, rt.pos[1], BODY_RADIUS) && !collides(rt.pos[0], rt.pos[2], rt.pos[1], BODY_RADIUS)) {
+      return false
     }
+    rt.pos = [nx, rt.pos[1], nz]
+    return true
   }
 
   private walkPath(rt: RuntimeState, info: CharInfo, dtEff: number): void {
@@ -251,9 +198,7 @@ export class SimEngine {
       rt.pos = [node.x, node.y, node.z]
       rt.pathIdx += 1
       if (rt.pathIdx >= rt.path.length) {
-        if (rt.liftPending !== null) {
-          this.enterLift(rt)
-        } else if (rt.customTarget !== null) {
+        if (rt.customTarget !== null) {
           // Waypoint leg done; the direct walk to the custom point follows.
           this.setActivity(rt, 'walking', true)
         } else {
@@ -268,11 +213,14 @@ export class SimEngine {
     const step = Math.min(WALK_SPEED * dtEff, dist)
     const nx = rt.pos[0] + dirX * step
     const nz = rt.pos[2] + dirZ * step
-    if (collides(nx, nz, rt.pos[1], BODY_RADIUS)) {
+    if (!this.tryStep(rt, nx, nz)) {
       rt.waitUntil = 0.5
       return
     }
-    rt.pos = [nx, rt.pos[1], nz]
+    // Stair walking: height interpolates along the segment toward the
+    // node's height, so characters climb the steps instead of snapping.
+    const frac = step / dist
+    rt.pos = [rt.pos[0], rt.pos[1] + (node.y - rt.pos[1]) * frac, rt.pos[2]]
   }
 
   private walkCustom(
@@ -302,11 +250,10 @@ export class SimEngine {
     const step = Math.min(WALK_SPEED * dtEff, dist)
     const nx = rt.pos[0] + dirX * step
     const nz = rt.pos[2] + dirZ * step
-    if (collides(nx, nz, rt.pos[1], BODY_RADIUS)) {
+    if (!this.tryStep(rt, nx, nz)) {
       rt.waitUntil = 0.5
       return
     }
-    rt.pos = [nx, rt.pos[1], nz]
   }
 
   private stepCharacter(
@@ -315,11 +262,6 @@ export class SimEngine {
     dtEff: number,
     scheduleMinutes: number,
   ): void {
-    if (rt.hidden) {
-      rt.liftTimer -= dtEff
-      if (rt.liftTimer <= 0) this.completeLift(rt, info)
-      return
-    }
     // The schedule is suspended while the owner is walking to a custom point.
     if (rt.id !== 'owner' || rt.customTarget === null) {
       const idx = blockIndex(info.schedule, scheduleMinutes)
@@ -343,7 +285,6 @@ export class SimEngine {
       rt.pose !== 'stand' &&
       rt.pathIdx >= rt.path.length &&
       rt.customTarget === null &&
-      !rt.hidden &&
       rt.activity !== 'walking'
     )
   }
@@ -354,7 +295,6 @@ export class SimEngine {
       for (let j = i + 1; j < list.length; j += 1) {
         const a = list[i]
         const b = list[j]
-        if (a.hidden || b.hidden) continue
         if (Math.abs(a.pos[1] - b.pos[1]) > 0.5) continue
         if (this.isSeated(a) || this.isSeated(b)) continue
         const dx = b.pos[0] - a.pos[0]
@@ -392,31 +332,16 @@ export class SimEngine {
     this.separate()
   }
 
-  setOwnerDestination(x: number, z: number): void {
+  setOwnerDestination(x: number, z: number, y: number): void {
     this.ensureInit()
     const rt = this.runtime.get('owner')
-    if (!rt || rt.hidden) return
-    if (collides(x, z, 0, BODY_RADIUS)) return
+    if (!rt) return
+    if (collides(x, z, y, BODY_RADIUS)) return
     const fromId = nearestWaypoint(rt.pos[0], rt.pos[2], rt.pos[1])
-    const toId = nearestWaypoint(x, z, 0)
-    const from = waypoint(fromId)
-    const target = waypoint(toId)
-    let path: string[]
-    let liftPending: string[] | null = null
-    let liftExit: string | null = null
-    if (floorOfY(from.y) === floorOfY(target.y)) {
-      path = findPath(fromId, toId)
-    } else {
-      const liftEntry = liftNodeForFloor(floorOfY(from.y))
-      liftExit = liftNodeForFloor(floorOfY(target.y))
-      path = findPath(fromId, liftEntry)
-      liftPending = findPath(liftExit, toId).slice(1)
-    }
+    const toId = nearestWaypoint(x, z, y)
     rt.customTarget = { x, z }
-    rt.path = path
+    rt.path = findPath(fromId, toId)
     rt.pathIdx = 0
-    rt.liftPending = liftPending
-    rt.liftExit = liftExit
     rt.pose = 'stand'
     rt.chair = null
     this.setActivity(rt, 'walking', true)

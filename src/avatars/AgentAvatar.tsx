@@ -29,16 +29,6 @@ const LABEL_STYLE: React.CSSProperties = {
   fontFamily: '"Plus Jakarta Sans", ui-sans-system, system-ui, sans-serif',
 }
 
-const LIFT_STYLE: React.CSSProperties = {
-  background: '#2E2A25',
-  color: '#FFFDF8',
-  borderRadius: 999,
-  padding: '2px 8px',
-  fontSize: 10,
-  fontWeight: 600,
-  fontFamily: '"Plus Jakarta Sans", ui-sans-system, system-ui, sans-serif',
-}
-
 const BADGE_STYLE: React.CSSProperties = {
   background: '#C99A2E',
   color: '#FFFDF8',
@@ -82,13 +72,12 @@ export function AgentAvatar({ def, isOwner }: AgentAvatarProps) {
     rightLeg: rightLegRef,
   }
 
-  // Label activity (the Lift indicator) refreshes from the 200ms snapshot;
-  // pose animation below reads the live runtime every frame instead.
+  // Label refreshes from the 200ms snapshot; pose animation below reads
+  // the live runtime every frame instead.
   const snapshots = useSimSnapshot()
   const snapshot = snapshots.find((s) => s.id === def.id)
-  const inLift = snapshot?.activity === 'inLift'
 
-  // Floor isolation: floor 1 shows the whole building; any other selected
+  // Floor isolation: floor 1 shows the whole house; any other selected
   // floor shows only the characters standing on that floor.
   const selectedFloor = useAppStore((s) => s.floor)
   const charFloor = snapshot ? floorOfY(snapshot.position[1]) : 1
@@ -110,9 +99,6 @@ export function AgentAvatar({ def, isOwner }: AgentAvatarProps) {
 
     const root = rootRef.current
     if (!root) return
-    // During lift transit the body is hidden; the name label stays visible.
-    root.visible = !rt.hidden
-    if (rt.hidden) return
 
     const t = state.clock.elapsedTime
     const d = Math.min(delta, 0.05)
@@ -294,7 +280,6 @@ export function AgentAvatar({ def, isOwner }: AgentAvatarProps) {
             <span>{displayName}</span>
             {isOwner && <span style={BADGE_STYLE}>OWNER</span>}
           </div>
-          {inLift && <div style={LIFT_STYLE}>Lift</div>}
         </div>
       </Html>
     </group>

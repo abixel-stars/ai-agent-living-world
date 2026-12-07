@@ -14,12 +14,12 @@ interface AnimState {
   target: THREE.Vector3
 }
 
-const DEFAULT_POSITION = new THREE.Vector3(33, 28, -39)
-const DEFAULT_TARGET = new THREE.Vector3(0, 1, -7)
-const TOP_POSITION = new THREE.Vector3(0, 55, -6)
-const TOP_TARGET = new THREE.Vector3(0, 0, -6)
-const FOCUS_POSITION = new THREE.Vector3(0, 14, -32)
-const FOCUS_TARGET = new THREE.Vector3(0, 6, 0)
+const DEFAULT_POSITION = new THREE.Vector3(24, 17, -27)
+const DEFAULT_TARGET = new THREE.Vector3(0, 1, -2)
+const TOP_POSITION = new THREE.Vector3(0, 38, -1)
+const TOP_TARGET = new THREE.Vector3(0, 0, -1)
+const FOCUS_POSITION = new THREE.Vector3(0, 10, -24)
+const FOCUS_TARGET = new THREE.Vector3(0, 3, 0)
 
 /** Free orbit limits. The polar range runs from directly overhead down to
  *  just past horizontal, so low angles are possible; the per-frame ground
@@ -29,7 +29,7 @@ const FOCUS_TARGET = new THREE.Vector3(0, 6, 0)
 const MIN_POLAR_ANGLE = 0
 const MAX_POLAR_ANGLE = 1.64
 const MIN_CAMERA_Y = 0.7
-const TARGET_BOUNDS = { minX: -40, maxX: 40, minY: 0, maxY: 20, minZ: -30, maxZ: 30 }
+const TARGET_BOUNDS = { minX: -30, maxX: 30, minY: 0, maxY: 12, minZ: -25, maxZ: 25 }
 
 export function CameraRig(): React.ReactElement {
   const cameraMode = useAppStore((s) => s.cameraMode)
@@ -138,8 +138,8 @@ export function CameraRig(): React.ReactElement {
       panSpeed={0.9}
       zoomSpeed={0.9}
       screenSpacePanning={false}
-      minDistance={8}
-      maxDistance={75}
+      minDistance={6}
+      maxDistance={60}
       minPolarAngle={MIN_POLAR_ANGLE}
       maxPolarAngle={MAX_POLAR_ANGLE}
       onStart={() => {

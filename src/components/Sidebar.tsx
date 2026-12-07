@@ -46,7 +46,7 @@ export default function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       setCameraMode('orbit')
       setFollowId(null)
     } else if (item.key === 'buildings') {
-      select({ kind: 'building', id: 'hq' })
+      select({ kind: 'building', id: 'house' })
     } else {
       select({ kind: 'phase', nav: item.key })
     }
@@ -69,7 +69,7 @@ export default function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
           </span>
           <div className="min-w-0">
             <p className="text-[15px] font-extrabold leading-tight">{WORLD_NAME}</p>
-            <p className="text-[13px] leading-tight text-inksoft">Kantor Pusat</p>
+            <p className="text-[13px] leading-tight text-inksoft">Rumah</p>
           </div>
         </div>
         {session?.mode === 'demo' ? (

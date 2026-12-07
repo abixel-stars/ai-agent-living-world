@@ -61,16 +61,17 @@ export function Lighting(): React.ReactElement {
         castShadow
         shadow-mapSize-width={1024}
         shadow-mapSize-height={1024}
-        shadow-camera-left={-45}
-        shadow-camera-right={45}
-        shadow-camera-top={45}
-        shadow-camera-bottom={-45}
+        shadow-camera-left={-30}
+        shadow-camera-right={30}
+        shadow-camera-top={30}
+        shadow-camera-bottom={-30}
         shadow-camera-near={1}
         shadow-camera-far={120}
         shadow-bias={-0.0004}
       />
-      <pointLight position={[-8, 3.2, -4]} intensity={10} distance={14} decay={2} color="#FFE8C8" />
-      <pointLight position={[6, 3.2, 4]} intensity={10} distance={14} decay={2} color="#FFE8C8" />
+      <pointLight position={[-4, 2.9, -2]} intensity={10} distance={12} decay={2} color="#FFE8C8" />
+      <pointLight position={[4, 2.9, 3]} intensity={10} distance={12} decay={2} color="#FFE8C8" />
+      <pointLight position={[0, 6.4, 0]} intensity={10} distance={12} decay={2} color="#FFE8C8" />
     </group>
   )
 }

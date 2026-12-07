@@ -17,8 +17,8 @@ export default function OwnerPanel() {
     setFollowId(following ? null : 'owner')
   }
 
-  function handleFocusCeo() {
-    setFloor(1)
+  function handleFocusOwnerRoom() {
+    setFloor(2)
     setFollowId(null)
     setCameraMode('focus')
   }
@@ -54,10 +54,10 @@ export default function OwnerPanel() {
         </button>
         <button
           type="button"
-          onClick={handleFocusCeo}
+          onClick={handleFocusOwnerRoom}
           className="w-full rounded-full border border-ink/20 bg-white px-4 py-2.5 text-sm font-semibold text-ink"
         >
-          Fokus ruang CEO
+          Fokus ruang kerja Owner
         </button>
         <button
           type="button"
@@ -71,7 +71,7 @@ export default function OwnerPanel() {
         </button>
         {ownerMoveMode ? (
           <p className="text-center text-[13px] leading-relaxed text-inksoft">
-            Klik lantai atau plaza untuk mengarahkan Abi.
+            Klik lantai atau halaman untuk mengarahkan Abi.
           </p>
         ) : null}
       </section>

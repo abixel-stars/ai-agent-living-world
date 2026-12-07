@@ -26,7 +26,7 @@ function panelTitle(selection: Exclude<PanelSelection, null>): {
     case 'owner':
       return { title: OWNER.displayName, subtitle: OWNER.role }
     case 'building':
-      return { title: 'Gedung Kantor Pusat', subtitle: 'Kantor Pusat' }
+      return { title: 'Rumah', subtitle: 'Rumah 2 lantai' }
     case 'phase': {
       if (selection.nav === 'agents') return { title: 'Agents', subtitle: 'Demo' }
       if (selection.nav === 'activity') return { title: 'Activity', subtitle: 'Jejak simulasi' }

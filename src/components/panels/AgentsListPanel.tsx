@@ -14,7 +14,6 @@ const ACTIVITY_LABELS: Record<ActivityKind, string> = {
   meeting: 'Rapat',
   break: 'Istirahat',
   lounging: 'Santai',
-  inLift: 'Di lift',
 }
 
 export default function AgentsListPanel() {

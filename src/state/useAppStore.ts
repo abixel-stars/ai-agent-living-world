@@ -15,8 +15,8 @@ interface AppState {
   panelOpen: boolean
   panelWidth: number
   cameraMode: CameraMode
-  /** Floor view: 1 shows the whole 3-floor building; 2-3 show one floor
-   *  grounded at ground level, other floors and the roof hidden. */
+  /** Floor view: 1 shows the whole 2-floor house; 2 shows the upper
+   *  floor grounded at ground level, the roof hidden. */
   floor: number
   roofHidden: boolean
   /** Rendering quality preference, applied as a pixel-ratio cap. */
@@ -70,7 +70,7 @@ export const useAppStore = create<AppState>((set) => ({
   closePanel: () => set({ selection: null, panelOpen: false }),
   setPanelWidth: (panelWidth) => set({ panelWidth: Math.min(480, Math.max(300, panelWidth)) }),
   setCameraMode: (cameraMode) => set({ cameraMode }),
-  setFloor: (floor) => set({ floor: Math.min(3, Math.max(1, floor)) }),
+  setFloor: (floor) => set({ floor: Math.min(2, Math.max(1, floor)) }),
   setRenderQuality: (renderQuality) => set({ renderQuality }),
   toggleRoof: () => set((s) => ({ roofHidden: !s.roofHidden })),
   togglePlaying: () => set((s) => ({ playing: !s.playing })),

@@ -1,12 +1,11 @@
 # Agent Automation Corp, Living World 3D
 
-Dunia 3D kantor pusat Agent Automation Corp: 6 AI agent dan pemiliknya,
-Abi (Owner), bergerak mengikuti jadwal visual harian di dalam satu gedung
-kantor 3 lantai dengan interior detail di semua lantai. Ini adalah
-**Fase 1** dari spesifikasi MASTER_PROMPT (7 fase), ditambah interior
-lantai 2-5 dan 3 karakter tambahan pada **Fase 1.5**. Semua yang berjalan
-di sini adalah **simulasi visual**. Tidak ada pekerjaan AI nyata, tidak ada
-backend, tidak ada provider model yang terhubung.
+Dunia 3D sebuah rumah biasa 2 lantai, tempat tinggal dan ruang kerja
+Agent Automation Corp: 4 AI agent dan pemiliknya, Abi (Owner), bergerak
+mengikuti jadwal visual harian di dalam rumah, naik turun lewat tangga.
+Ini adalah **Fase 1** dari spesifikasi MASTER_PROMPT (7 fase). Semua
+yang berjalan di sini adalah **simulasi visual**. Tidak ada pekerjaan AI
+nyata, tidak ada backend, tidak ada provider model yang terhubung.
 
 ## Menjalankan
 
@@ -18,6 +17,9 @@ npm run preview  # sajikan hasil build, http://localhost:4173
 ```
 
 Membutuhkan Node.js 20+.
+
+Hosting: GitHub Pages di https://abixel-stars.github.io/ai-agent-living-world/
+(branch `gh-pages`, dari hasil build).
 
 ## Mode demo vs mode live
 
@@ -42,38 +44,43 @@ atau ditebak di repo ini.
 
 ## Yang ada di Fase 1
 
-- Dunia 3D: lahan kantor pusat, jalan, taman, plaza dan air mancur,
-  parkir dengan mobil dekoratif, pepohonan, lampu jalan, dan gedung
-  kantor pusat 3 lantai. Interior detail di semua lantai: lantai 1
-  (lobi dan resepsionis, ruang CEO, workspace terbuka, satu ruang
-  meeting), lantai 2 (ruang programmer, ruang penyusun sistem, ruang
-  meeting kecil, focus pods), lantai 3 (ruang analis dan data, ruang
-  meeting besar, ruang server, lounge). Lift, tangga, koridor, dan toilet
-  dekoratif di tiap lantai atas. Rooftop lounge di atap.
+- Dunia 3D: rumah biasa 2 lantai di atas lahan berpagar, jalan di depan,
+  jalan setapak, teras, halaman dengan pohon, semak, lampu, bangku, dan
+  satu mobil. Papan nama kecil Agent Automation Corp menempel di pagar
+  depan, menghadap jalan.
+- Lantai 1: teras, ruang tamu (sofa, meja kopi, konsol TV), ruang kerja
+  bersama (4 meja agent), dapur dan ruang makan (meja makan, deretan
+  meja dapur, kulkas), kamar mandi, dan tangga naik ke lantai 2.
+- Lantai 2: ruang kerja Owner (meja Abi), kamar tidur (ranjang, lemari,
+  nakas), ruang santai (sofa, meja kopi, konsol TV) dan balkon berpagar,
+  kamar mandi, dan pagar pengaman di sekeliling lubang tangga.
 - Kamera: tampilan isometrik 3/4 bawaan, orbit bebas (drag), zoom
-  (wheel), mode Atas, mode Fokus gedung, dan Follow untuk mengikuti
-  satu karakter. Klik gedung membuka panel gedung. Tombol sembunyikan
-  atap dan pemilih lantai (memilih satu lantai menampilkan hanya
-  interior lantai itu; tombol sembunyikan atap juga membuka plafon
-  lantai terpilih untuk tampilan dollhouse). Karakter naik lift antar
-  lantai mengikuti jadwalnya.
-- 7 karakter geometri prosedural (bukan gambar 2D, tanpa unduhan model
-  eksternal): 6 AI agent dengan tampilan berbeda-beda, ditambah
-  **Abi (Owner)**, karakter ke-7 yang berbeda secara visual (aksen
+  (wheel), mode Atas, mode Fokus, dan Follow untuk mengikuti satu
+  karakter. Klik rumah membuka panel rumah. Tombol sembunyikan atap dan
+  pemilih lantai (memilih lantai 2 menampilkan hanya interior lantai
+  itu di permukaan tanah, tanpa atap di atasnya, untuk tampilan
+  dollhouse). Karakter naik turun tangga antar lantai mengikuti
+  jadwalnya; tidak ada lift.
+- 5 karakter geometri prosedural (bukan gambar 2D, tanpa unduhan model
+  eksternal): 4 AI agent dengan tampilan dan warna berbeda-beda (Bimo
+  Programmer, Rizky Planner, Ayu Audit, Fajar Eksekutor), ditambah
+  **Abi (Owner)**, karakter ke-5 yang berbeda secara visual (aksen
   krem dan oranye, pin emas, label dan badge OWNER) dan bukan AI agent.
-  Panel Abi menampilkan jadwalnya, kontrol Follow, fokus ruang CEO, dan
-  **Gerakkan Abi**: saat aktif, klik lantai atau plaza untuk
-  mengarahkan Abi ke titik itu. Titik yang terhalang ditolak dengan
-  pesan di ticker.
+  Panel Abi menampilkan jadwalnya, kontrol Follow, fokus ruang kerja
+  Owner, dan **Gerakkan Abi**: saat aktif, klik lantai atau halaman
+  untuk mengarahkan Abi ke titik itu. Titik yang terhalang ditolak
+  dengan pesan di ticker.
 - Animasi state machine: idle, berjalan, duduk, mengetik, berpikir,
-  berbicara, dengan transisi natural. Steering waypoint di lantai detail
-  dan jalur luar, dengan collision sederhana yang nyata (karakter tidak
-  menembus dinding, meja, atau satu sama lain).
+  berbicara, dengan transisi natural. Steering waypoint di seluruh rumah
+  dan halaman, dengan collision sederhana yang nyata (karakter tidak
+  menembus dinding, meja, atau satu sama lain) dan tinggi yang
+  mengikuti anak tangga saat naik turun.
 - Jam dunia virtual (terpisah dari jam nyata) dan pencahayaan siang
   dengan bayangan lembut yang berubah mengikuti fase hari.
-- Simulasi jadwal harian yang terlihat: berangkat, bekerja di meja,
-  meeting, istirahat, pulang. Semua label demo jujur: penghitung agent
-  aktif, tugas berjalan, dan biaya API menampilkan nilai demo (Rp 0).
+- Simulasi jadwal harian yang terlihat: tiba di rumah, bekerja di meja,
+  ngobrol di ruang tamu, istirahat di dapur atau balkon, santai di ruang
+  santai, pulang. Semua label demo jujur: penghitung agent aktif, tugas
+  berjalan, dan biaya API menampilkan nilai demo (Rp 0).
 - State Zustand yang dibentuk untuk koneksi backend (status agent dan
   event tugas mengikuti pemetaan event spesifikasi bagian 8), siap
   disambung di Fase 3. Tidak ada panggilan backend di Fase 1.
@@ -93,21 +100,20 @@ src/
   simulation/   Engine simulasi + driver jam dunia
   state/        Zustand store
   types/        Tipe bersama
-  world/        Layout, material, gedung, interior, area luar, kamera,
+  world/        Layout, material, rumah, interior, halaman, kamera,
                 pencahayaan
 ```
 
 Nama dunia dan semua string penamaan terpusat di `src/data/worldData.ts`
-(`WORLD_NAME`). Penamaan memakai Agent Automation Corp dan kantor pusat
-saja.
+(`WORLD_NAME`). Penamaan memakai Agent Automation Corp saja; kata yang
+dilarang spesifikasi tidak dipakai di mana pun.
 
 ## Backlog (Fase 2-7, belum dibangun)
 
 Fase 2: gedung pendukung, area rekreasi dan apartemen agent, mode
-bangun. (Interior lantai 2-5 sudah dibangun pada Fase 1.5.) Fase 3:
-orkestrasi backend dan eksekusi tugas AI nyata, integrasi provider
-model, chat dan pemberian tugas. Fase 4: meeting multi-agent dan
-kolaborasi. Fase 5: database Supabase, auth penuh, RLS, dan persistensi
-world. Fase 6: build mode lanjutan dan analitik. Fase 7: polish,
-performa skala besar, dan rilis. Detail status pengujian jujur ada di
-`TEST_REPORT.md`.
+bangun. Fase 3: orkestrasi backend dan eksekusi tugas AI nyata,
+integrasi provider model, chat dan pemberian tugas. Fase 4: meeting
+multi-agent dan kolaborasi. Fase 5: database Supabase, auth penuh, RLS,
+dan persistensi world. Fase 6: build mode lanjutan dan analitik.
+Fase 7: polish, performa skala besar, dan rilis. Detail status pengujian
+jujur ada di `TEST_REPORT.md`.
